@@ -1,0 +1,42 @@
+/* 굴러오는 돌 피하기 */
+.in-stones #hud > :not(.pad, #chat-log, #chat-form), .in-stones #toast { display: none !important; }
+.stones { position: fixed; inset: 0; z-index: 4; pointer-events: none; font-variant-numeric: tabular-nums; }
+.stones > * { position: absolute; }
+.st-clock { top: 16px; left: 50%; transform: translateX(-50%); min-width: 170px; padding: 6px 22px 8px; text-align: center; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; }
+.st-clock strong { display: block; font-size: 34px; line-height: 1.1; }
+.st-clock span { font-size: 18px; font-weight: 700; color: var(--coral); }
+.st-board { top: 16px; left: 16px; width: 264px; padding: 10px 14px 12px; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; }
+.st-left { font-size: 19px; font-weight: 700; color: var(--blue); }
+.st-list { padding: 0; list-style: none; }
+.st-list li { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 20px; line-height: 1.3; }
+.st-list b { flex: none; width: 34px; text-align: center; color: var(--coral); }
+.st-list i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.st-list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-list small { flex: none; font-size: 17px; color: var(--soft); }
+.st-list .me span { font-weight: 700; }
+.st-list .out span { color: var(--soft); }
+.st-banner { top: 23vh; left: 50%; display: flex; flex-direction: column; align-items: center; width: max-content; max-width: calc(100vw - 32px); padding: 8px 26px 10px; text-align: center; color: var(--paper); background: #40394ad9; border-radius: 16px; opacity: 0; transform: translate(-50%, 8px) scale(.96); transition: opacity .18s, transform .18s; }
+.st-banner.on { opacity: 1; transform: translate(-50%, 0); }
+.st-banner strong { font-size: 27px; line-height: 1.25; }
+.st-banner span { font-size: 19px; }
+.st-banner span:empty { display: none; }
+.st-banner.big strong { font-size: 54px; line-height: 1.1; }
+.st-hint { left: 50%; bottom: 26px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 7px 20px 8px; font-size: 20px; font-weight: 700; text-align: center; background: var(--paper); border-radius: 12px; box-shadow: 0 3px 0 #40394a26; transition: opacity .4s; }
+.st-hint.off { opacity: 0; }
+.st-flash { inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px #e8705c; }
+.st-flash.on { animation: st-flash .5s ease-out; }
+@keyframes st-flash { from { opacity: .85; } to { opacity: 0; } }
+@media (max-width: 760px) {
+  .st-clock { left: auto; right: 12px; transform: none; min-width: 0; padding: 4px 14px 6px; }
+  .st-board { top: 12px; left: 12px; width: 210px; padding: 6px 10px 8px; }
+  .st-hint { bottom: 130px; }
+}
+@media (prefers-reduced-motion: reduce) { .st-flash.on { animation-duration: .5s; } }
+
+/* 시험용 실행기 (?game=stones) */
+.st-dev { position: fixed; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100vw - 32px)); padding: 22px 24px; background: var(--paper); border-radius: 16px; box-shadow: 0 4px 0 #40394a30; }
+.st-dev h2 { font-size: 28px; line-height: 1.2; margin-bottom: 8px; }
+.st-dev label { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.st-dev select { min-height: 40px; padding: 2px 12px; font: 700 18px/1.2 var(--hand); color: var(--ink); background: #fff; border: 2px solid #d5c6a9; border-radius: 10px; }
+.st-dev button { min-height: 46px; margin: 16px 8px 0 0; padding: 4px 20px; font-weight: 700; color: var(--paper); background: var(--blue); border-radius: 12px; }
+.st-dev ol { padding: 0; margin-bottom: 10px; list-style: none; font-size: 21px; }

@@ -825,6 +825,8 @@ async function boot() {
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
   if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, walkers, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, get party() { return party; } };
+  // 게임 시험용 실행기: 주소 뒤에 ?game=stones
+  if (new URLSearchParams(location.search).get('game') === 'stones') (await import('./games/stones-dev.js')).run({ renderer, scene, camera, input, sound, state, hero, sky, walkers, bus, party: () => party });
 }
 
 boot().catch((e) => {
