@@ -1,11 +1,12 @@
-// 섬의 장소와 관찰 거리. 새 장소나 기록을 추가할 때는 이 파일부터 고치면 된다. (도시는 city-data.js)
-import { MAP } from './maps.js';
+// 섬의 장소와 관찰 거리. 새 장소나 기록을 추가할 때는 이 파일부터 고치면 된다. (도시는 city-data.js, 동네는 town-data.js)
+import { MAP, MAPS } from './maps.js';
 import * as city from './city-data.js';
+import * as town from './town-data.js';
 
-const inCity = MAP === 'city';
+const own = { city, town }[MAP]; // 숲이면 undefined
 
 /** 평평하게 다듬을 장소들: x, z, 높이 h, 반지름 r */
-export const PLACES = inCity ? city.PLACES : {
+export const PLACES = own ? own.PLACES : {
   home:      { name: '언덕 위의 집', x: 0,    z: 0,    h: 4.5, r: 19 },
   windmill:  { name: '바람개비 언덕', x: -125, z: 30,   h: 17,  r: 12 },
   lake:      { name: '거울 연못',     x: 95,   z: -40,  h: 2,   r: 44, zone: 52 },
@@ -22,7 +23,7 @@ export const PLACES = inCity ? city.PLACES : {
 };
 
 /** 오솔길: 장소 이름 또는 [x, z] */
-export const PATHS = inCity ? [] : [
+export const PATHS = own ? [] : [
   ['home', [-60, 22], 'windmill'],
   ['home', [30, -22], [54, -40]],
   ['home', [-28, 60], 'flowers'],
@@ -86,11 +87,11 @@ const FOREST = [
     note: '별 하나를 골라 이름을 지었다. 내일이면 어느 별인지 잊겠지만, 별은 기억할 것이다.' },
 ];
 
-export const SUBJECTS = inCity ? city.SUBJECTS : FOREST;
+export const SUBJECTS = own ? own.SUBJECTS : FOREST;
 /** 배경별 관찰 거리 전체. 하나라도 다 채우면 화관을 쓴다. */
-export const ALL_SUBJECTS = [FOREST, city.SUBJECTS];
-export const START = inCity ? city.START : [1.5, 4.5, 6];
-export const ELSEWHERE = inCity ? '골목 어딘가' : '들판 어딘가';
+export const ALL_SUBJECTS = [FOREST, city.SUBJECTS, town.SUBJECTS];
+export const START = own ? own.START : [1.5, 4.5, 6];
+export const ELSEWHERE = MAPS[MAP].elsewhere;
 
 export const isNight = (h) => h >= 19.2 || h < 5.2;
 

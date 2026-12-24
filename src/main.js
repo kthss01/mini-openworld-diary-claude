@@ -22,6 +22,7 @@ import { EMOTES, Bubble } from './emotes.js';
 import { Chat } from './chat.js';
 import { Journal, loadSave, writeSave, clearSave, POS } from './journal.js';
 import { Games } from './games/index.js';
+import { loadWorld } from './worlds.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
@@ -67,18 +68,18 @@ async function boot() {
   const say = async (t) => { $('loading').textContent = t; await new Promise((r) => setTimeout(r, 20)); };
 
   await say('섬을 빚는 중…');
-  // 도시를 골랐을 때만 도시 파일을 불러온다
-  const city = MAP === 'city' ? { ...(await import('./city.js')), ...(await import('./city-critters.js')), ...(await import('./city-data.js')), ...(await import('./car.js')) } : null;
-  const terrain = city ? new city.CityTerrain() : new Terrain();
+  // 숲이 아닌 배경은 고른 것만 불러온다. 숲이면 null
+  const world = await loadWorld();
+  const terrain = world ? new world.Land() : new Terrain();
   const colliders = new Colliders();
   scene.add(terrain.group);
   await say('나무를 심는 중…');
-  const nature = new Nature(terrain, colliders, city?.plantCity);
+  const nature = new Nature(terrain, colliders, world?.plant);
   scene.add(nature.group);
   await say('집을 짓는 중…');
-  const props = city ? new city.CityProps(terrain, colliders) : new Props(terrain, colliders);
+  const props = world ? new world.Props(terrain, colliders) : new Props(terrain, colliders);
   scene.add(props.group);
-  const critters = city ? new city.CityCritters(terrain) : new Critters(terrain, colliders);
+  const critters = world ? new world.Critters(terrain, colliders) : new Critters(terrain, colliders);
   scene.add(critters.group);
   const sky = new Sky(scene, terrain);
   await say('친구들을 부르는 중…');
@@ -109,7 +110,7 @@ async function boot() {
   hero.setCrown(journal.crowned);
   // 자동차는 쌓아 둔 블록에도 막힌다
   const solid = { live: colliders.live, resolve(p, r) { colliders.resolve(p, r); blocks.resolve(p, r, 0.1); } };
-  const cars = city && new city.Cars({ spots: city.CAR_SPOTS, terrain, props, colliders: solid, state, input, cam, sound, hero });
+  const cars = world && new world.Cars({ spots: world.CAR_SPOTS, terrain, props, colliders: solid, state, input, cam, sound, hero });
   if (cars) scene.add(cars.group);
   const walkers = new Friends(cars); // 함께 걷는 사람들
   scene.add(walkers.group);
@@ -321,12 +322,15 @@ async function boot() {
   }
   const nearFriend = () => walkers.here.find((f) => Math.hypot(f.group.position.x - state.pos.x, f.group.position.z - state.pos.z) < 2.4 && Math.abs(f.group.position.y - state.pos.y) < 1.2);
   /** 자동차에 타고 있으면 자동차, 아니면 문이나 방 안의 물건, 서 있는 자동차 순서. 할 일이 없으면 null */
-  const ask = () => (state.ride ? cars.ask() : games.action?.label ?? rooms.action?.label ?? cars?.ask() ?? null);
+  const ask = () => (state.ride ? cars.ask() : games.action?.label ?? rooms.action?.label ?? cars?.ask() ?? (talks() ? `${critters.neighbor.name}와 이야기하기` : null));
+  /** 이야기할 수 있는 이웃이 앞에 있는가. 새 관찰거리와 친구가 먼저 */
+  const talks = () => critters.neighbor && state.grounded && !state.swim && !rooms.room && !greets() && !(state.subject && !journal.has(state.subject.id));
   /** E 키: ask()의 일, 새 관찰거리, 옆에 있는 친구 순서 */
   const greets = () => state.friend && !(state.subject && !journal.has(state.subject.id));
   function act() {
     if (!state.ride && games.action) return games.action.run();
     if (state.ride ? cars.use() : rooms.use() || cars?.use()) return;
+    if (talks()) return critters.talk(sound);
     if (!greets()) return observe();
     const p = state.friend.group.position;
     state.yaw += wrapAngle(Math.atan2(p.x - state.pos.x, p.z - state.pos.z) - state.yaw);
@@ -579,10 +583,10 @@ async function boot() {
   // ── 게임 방 ───────────────────────────
   const games = new Games({
     scene, camera, hero, state, cam, input, sound, sky, walkers, above, coarse, toast, portraits, calm: matchMedia('(prefers-reduced-motion: reduce)'),
-    party: () => party, rank: () => sync.rank, where: city ? '반 박자 광장에' : '언덕 위의 집 남쪽에', openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); },
+    party: () => party, rank: () => sync.rank, where: world?.gamesWhere ?? '언덕 위의 집 남쪽에', openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); },
   });
   {
-    const { door } = games.addHouse({ ...(city?.GAMES_AT ?? { x: 0, z: 25, yaw: -2.2 }), ground: (x, z) => terrain.heightAt(x, z), colliders });
+    const { door } = games.addHouse({ ...(world?.GAMES_AT ?? { x: 0, z: 25, yaw: -2.2 }), ground: (x, z) => terrain.heightAt(x, z), colliders });
     props.doors.push({ id: 'games', name: '게임 방', x: door.x, z: door.z, yaw: door.yaw + Math.PI, room: 'games' }); // 문 앞에 블록을 놓지 못하게
   }
 
