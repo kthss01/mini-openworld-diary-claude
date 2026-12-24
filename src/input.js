@@ -10,6 +10,7 @@ export class Input {
     this.touchRun = false;
     this.touchJump = false;
     this.enabled = false;
+    this.dragging = false;
 
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -33,7 +34,7 @@ export class Input {
         ui.stick.style.left = `${e.clientX}px`;
         ui.stick.style.top = `${e.clientY}px`;
         ui.stick.classList.add('on');
-      } else pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      } else { pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.dragging = true; }
       canvas.classList.add('drag');
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -68,11 +69,12 @@ export class Input {
       }
       pointers.delete(e.pointerId);
       pinch = 0;
+      this.dragging = pointers.size > 0;
       if (!pointers.size) canvas.classList.remove('drag');
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (this.enabled) this.look.zoom += Math.sign(e.deltaY) * 0.9; }, { passive: false });
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (this.enabled) this.look.zoom += Math.max(-0.9, Math.min(0.9, e.deltaY * (e.deltaMode ? 0.3 : 0.009))); }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     ui.jump.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchJump = true; this.pressed.add('Space'); });

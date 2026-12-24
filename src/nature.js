@@ -132,8 +132,9 @@ class Scatter {
 
 /** 원형 충돌체 모음 (칸별로 나눠 빠르게 찾는다) */
 export class Colliders {
-  constructor() { this.map = new Map(); }
+  constructor() { this.map = new Map(); this.big = []; /* 카메라도 막는 큰 건물 */ }
   add(x, z, r, top = 99) {
+    if (r >= 2.4 && top === 99) this.big.push({ x, z, r });
     for (let i = Math.floor((x - r) / 12); i <= Math.floor((x + r) / 12); i++) for (let j = Math.floor((z - r) / 12); j <= Math.floor((z + r) / 12); j++) {
       const k = i * 1000 + j;
       if (!this.map.has(k)) this.map.set(k, []);

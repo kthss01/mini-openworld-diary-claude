@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp, dampAngle } from './util.js';
+import { clamp, damp, smoothstep, spring, wrapAngle } from './util.js';
 import { SUBJECTS, PLACES, isNight, timeLabel } from './data.js';
 import { Terrain, SIZE, HALF } from './terrain.js';
 import { Nature, Colliders } from './nature.js';
@@ -22,7 +22,7 @@ async function boot() {
   let ratio = Math.min(devicePixelRatio, 1.5);
   renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false; // 그림자는 두 프레임에 한 번만 다시 그린다
+  renderer.shadowMap.autoUpdate = false; // 느린 기기에서만 두 프레임에 한 번 그린다 (step 참고)
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1400);
@@ -49,8 +49,10 @@ async function boot() {
     playing: false, paused: false, hour: save.hour ?? 9, day: save.day ?? 1,
     pos: new THREE.Vector3(...(save.pos ?? [1.5, 4.5, 6])), vel: new THREE.Vector3(), yaw: 0.2, speed: 0,
     grounded: true, swim: false, glide: false, sit: false, observing: 0, subject: null, coyote: 0,
+    yawV: 0, viewYaw: 0.2, view: new THREE.Vector3(), lift: 0, top: 4.6, buffer: 0,
   };
-  const cam = { yaw: 0.35, pitch: 0.24, dist: 7.5, want: 7.5, idle: 9, at: new THREE.Vector3() };
+  const cam = { yaw: 0.35, pitch: 0.24, dist: 7.5, want: 7.5, idle: 9, at: new THREE.Vector3(), atV: new THREE.Vector3(), toYaw: 0.35, toPitch: 0.24, room: 1, fov: 50, wide: 0 };
+  state.view.copy(state.pos);
   const sound = new Sound(save.muted ?? false);
   const input = new Input(canvas, { stick: $('stick'), knob: $('knob'), jump: $('btn-jump'), run: $('btn-run') });
   const journal = new Journal(save.entries ?? {}, {
@@ -226,7 +228,7 @@ async function boot() {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w < h ? 62 : 50;
+    camera.fov = cam.fov = w < h ? 62 : 50;
     camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
@@ -241,21 +243,41 @@ async function boot() {
     const locked = state.observing > 0;
     const ax = locked ? { x: 0, y: 0 } : input.axis(), mag = Math.hypot(ax.x, ax.y);
     if (mag > 0.1) state.sit = false;
-    const jump = !locked && input.hit('Space');
+    // 착지 직전에 누른 점프도 잠깐 기억해 둔다
+    state.buffer = !locked && input.hit('Space') ? 0.14 : state.buffer - dt;
+    const jump = state.buffer > 0;
     if (jump) state.sit = false;
 
-    const top = state.swim ? SWIM * (input.run ? 1.5 : 1) : state.glide ? 9.5 : input.run ? RUN : WALK;
+    // 걷기↔달리기 속도는 서서히 바뀌고, 오르막에서는 조금 느려진다
+    const goal = state.swim ? SWIM * (input.run ? 1.5 : 1) : state.glide ? 9.5 : input.run ? RUN : WALK;
+    state.top = damp(state.top, goal, 5, dt);
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-    const tx = (fx * ax.y - fz * ax.x) * top, tz = (fz * ax.y + fx * ax.x) * top;
-    const acc = state.grounded || state.swim ? 11 : 3.6;
-    v.x = damp(v.x, tx, acc, dt);
-    v.z = damp(v.z, tz, acc, dt);
-    if (mag > 0.1) state.yaw = dampAngle(state.yaw, Math.atan2(tx, tz), state.grounded ? 12 : 6, dt);
-    if (locked) { const t = state.target.p; state.yaw = dampAngle(state.yaw, Math.atan2(t.x - p.x, t.z - p.z), 9, dt); }
+    const dx = fx * ax.y - fz * ax.x, dz = fz * ax.y + fx * ax.x;
+    let top = state.top;
+    if (state.grounded && mag > 0.1) {
+      const rise = terrain.heightAt(p.x + (dx / mag) * 0.8, p.z + (dz / mag) * 0.8) - terrain.heightAt(p.x, p.z);
+      top *= 1 - clamp(rise * 0.45, -0.08, 0.35);
+    }
+    const acc = state.grounded ? (mag > 0.1 ? 7.5 : 9.5) : state.swim ? 4 : 2.8;
+    v.x = damp(v.x, dx * top, acc, dt);
+    v.z = damp(v.z, dz * top, acc, dt);
+
+    let face = null, quick = state.grounded ? 15 : 8;
+    if (locked) { const t = state.target.p; face = Math.atan2(t.x - p.x, t.z - p.z); quick = 10; }
+    else if (mag > 0.1) face = Math.atan2(dx, dz);
+    if (face !== null) spring(state, 'yaw', state.yaw + wrapAngle(face - state.yaw), quick, dt);
+    else { state.yaw += state.yawV * dt; state.yawV = damp(state.yawV, 0, 12, dt); }
 
     p.x += v.x * dt;
     p.z += v.z * dt;
+    const bx = p.x, bz = p.z;
     colliders.resolve(p, 0.36);
+    // 부딪힌 방향의 속도만 없애서 나무나 벽을 따라 미끄러지게 한다
+    const nx = p.x - bx, nz = p.z - bz, push = Math.hypot(nx, nz);
+    if (push > 1e-5) {
+      const into = (v.x * nx + v.z * nz) / push;
+      if (into < 0) { v.x -= (into * nx) / push; v.z -= (into * nz) / push; }
+    }
     const edge = Math.hypot(p.x, p.z);
     if (edge > 318) { p.x *= 318 / edge; p.z *= 318 / edge; }
 
@@ -264,25 +286,32 @@ async function boot() {
     if (jump && (state.coyote > 0 || state.swim)) {
       v.y = state.swim ? JUMP * 0.72 : JUMP;
       state.grounded = state.swim = false;
-      state.coyote = 0;
-      p.y += 0.05;
+      state.coyote = state.buffer = 0;
+      p.y += 0.02;
       sound.jump();
       puff(4, 0.9);
     }
     const inWater = floor < -0.62;
     if (inWater && p.y <= -0.55 && v.y <= 0.5) {
       if (!state.swim && v.y < -3) { puff(9, 2.2, true); sound.footstep(true); }
+      if (!state.swim) p.yV = Math.max(v.y * 0.35, -3); // 뛰어든 기세만큼 잠겼다가 떠오른다
       state.swim = true; state.grounded = false; state.glide = false;
       v.y = 0;
-      p.y = damp(p.y, -0.62, 9, dt);
+      spring(p, 'y', -0.62, 5, dt);
     } else {
       state.swim = false;
       if (state.grounded && floor < p.y - 0.5) state.grounded = false;
-      if (state.grounded) { p.y = floor; v.y = 0; }
-      else {
+      if (state.grounded) {
+        // 계단처럼 끊긴 바닥은 바로 올라가되, 보이는 높이는 부드럽게 따라온다
+        const jumpUp = floor - p.y;
+        if (Math.abs(jumpUp) > 0.07) state.lift -= jumpUp;
+        p.y = floor; v.y = 0;
+      } else {
         state.glide = input.jumpHeld && v.y < 0.5 && p.y - floor > 0.7;
-        v.y -= GRAVITY * dt * (v.y > 0 && !input.jumpHeld ? 1.5 : 1);
-        v.y = Math.max(v.y, state.glide ? -1.9 : -26);
+        // 활공: 빠르게 떨어지던 중이면 잎이 펴지며 서서히 느려진다
+        if (state.glide && v.y < -1.9) v.y = damp(v.y, -1.9, 7, dt);
+        else v.y -= GRAVITY * dt * (v.y > 0 && !input.jumpHeld ? 1.5 : 1);
+        v.y = Math.max(v.y, -26);
         p.y += v.y * dt;
         if (p.y <= floor) {
           if (wasAir && v.y < -4) { nubi.land(-v.y); sound.land(); puff(7, 1.5); }
@@ -290,47 +319,92 @@ async function boot() {
         }
       }
     }
+    state.lift = damp(state.lift, 0, 13, dt);
     state.speed = Math.hypot(v.x, v.z);
   }
 
+  // 물리는 1/120초 고정 간격으로 돌리고, 화면에는 앞뒤 결과 사이를 보간해 그린다.
+  const TICK = 1 / 120;
+  const prev = { p: state.pos.clone(), yaw: state.yaw, lift: 0 };
+  let rest = 0;
+  function simulate(dt) {
+    rest += dt;
+    while (rest >= TICK) {
+      prev.p.copy(state.pos); prev.yaw = state.yaw; prev.lift = state.lift;
+      move(TICK);
+      rest -= TICK;
+    }
+    if (prev.p.distanceToSquared(state.pos) > 4) prev.p.copy(state.pos);
+    const k = rest / TICK;
+    state.view.lerpVectors(prev.p, state.pos, k);
+    state.view.y += prev.lift + (state.lift - prev.lift) * k;
+    state.viewYaw = prev.yaw + (state.yaw - prev.yaw) * k;
+  }
+
   // ── 카메라 ───────────────────────────
-  const eye = new THREE.Vector3();
+  const eye = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** 카메라가 땅이나 큰 건물에 막히지 않고 뒤로 갈 수 있는 거리 */
+  function clearance(max, sy, cy, cp, sp) {
+    const at = cam.at, steps = 26;
+    let was = 1;
+    for (let i = 1; i <= steps; i++) {
+      const q = (max * i) / steps;
+      const gap = at.y + sp * q - Math.max(terrain.heightAt(at.x + sy * cp * q, at.z + cy * cp * q), 0) - 0.35;
+      if (gap < 0) return Math.max(1.5, max * ((i - 1 + was / (was - gap)) / steps));
+      was = Math.max(gap, 1e-3);
+    }
+    let d = max;
+    for (const c of colliders.big) {
+      const ox = c.x - at.x, oz = c.z - at.z, along = ox * sy + oz * cy, side2 = ox * ox + oz * oz - along * along, r = c.r + 0.35;
+      if (along <= 0 || side2 >= r * r) continue;
+      const q = (along - Math.sqrt(r * r - side2)) / Math.max(cp, 0.05);
+      if (q > 0 && q < d && at.y + sp * q < terrain.heightAt(c.x, c.z) + 7) d = Math.max(1.5, q);
+    }
+    return d;
+  }
   function follow(dt, time) {
     const l = input.look;
     if (!state.playing) {
-      cam.yaw = 0.5 + Math.sin(time * 0.06) * 0.45; cam.pitch = 0.17; cam.want = innerWidth < innerHeight ? 9 : 7.2;
+      cam.yaw = cam.toYaw = 0.5 + Math.sin(time * 0.06) * 0.45; cam.pitch = cam.toPitch = 0.17; cam.want = innerWidth < innerHeight ? 9 : 7.2;
     } else {
-      cam.yaw -= l.x * 0.0052;
-      cam.pitch = clamp(cam.pitch + l.y * 0.0042, -0.22, 1.25);
+      cam.toYaw -= l.x * 0.0048;
+      cam.toPitch = clamp(cam.toPitch + l.y * 0.0038, -0.22, 1.25);
       cam.want = clamp(cam.want + l.zoom, 3.2, 19);
-      cam.idle = l.x || l.y ? 0 : cam.idle + dt;
-      // 한동안 직접 돌리지 않으면 걷는 방향 뒤로 천천히 따라간다
-      const ax = input.axis();
-      if (cam.idle > 1.4 && state.speed > 1.5) cam.yaw -= ax.x * dt * 0.75;
+      cam.idle = l.x || l.y || input.dragging ? 0 : cam.idle + dt;
+      // 직접 돌리지 않는 동안에는 걷는 방향의 뒤쪽으로 서서히 돌아간다 (카메라 쪽으로 걸어올 때는 그대로)
+      const ease = smoothstep(1.1, 2.8, cam.idle) * smoothstep(1.2, 5, state.speed);
+      cam.toYaw += Math.sin(state.viewYaw + Math.PI - cam.toYaw) * 0.75 * ease * dt;
+      spring(cam, 'yaw', cam.toYaw, 30, dt);
+      spring(cam, 'pitch', cam.toPitch, 30, dt);
     }
-    const f = state.pos;
-    cam.at.x = damp(cam.at.x, f.x, 14, dt); cam.at.z = damp(cam.at.z, f.z, 14, dt);
-    cam.at.y = damp(cam.at.y, f.y + 1.25 - (state.sit ? 0.25 : 0), 9, dt);
-    const close = state.observing > 0 ? 0.72 : 1;
-    cam.dist = damp(cam.dist, cam.want * close, 6, dt);
+    // 걷는 쪽을 살짝 앞서 바라본다. 위아래는 더 느긋하게 따라가 점프할 때 화면이 덜 흔들린다.
+    const f = state.view, at = cam.at;
+    if (at.distanceToSquared(f) > 400) { at.set(f.x, f.y + 1.25, f.z); cam.atV.set(0, 0, 0); }
+    for (const [k, to, w] of [['x', f.x + state.vel.x * 0.16, 11], ['z', f.z + state.vel.z * 0.16, 11], ['y', f.y + (state.sit ? 1 : 1.25), state.grounded ? 9 : 7]]) {
+      const x = at[k] - to, q = (cam.atV[k] + w * x) * dt, e = Math.exp(-w * dt);
+      cam.atV[k] = (cam.atV[k] - w * q) * e;
+      at[k] = to + (x + q) * e;
+    }
+    spring(cam, 'dist', cam.want * (state.observing > 0 ? 0.72 : 1), 7, dt);
     const cp = Math.cos(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch);
-    // 지형에 가리면 카메라를 당긴다
-    let d = cam.dist;
-    for (let k = 0.2; k <= 1.001; k += 0.1) {
-      const q = cam.dist * k;
-      const gy = Math.max(terrain.heightAt(cam.at.x + sy * cp * q, cam.at.z + cy * cp * q), 0) + 0.35;
-      if (cam.at.y + sp * q < gy) { d = Math.max(1.6, q - cam.dist * 0.1); break; }
-    }
-    eye.set(cam.at.x + sy * cp * d, cam.at.y + sp * d, cam.at.z + cy * cp * d);
-    eye.y = Math.max(eye.y, terrain.heightAt(eye.x, eye.z) + 0.35, 0.35);
+    // 가려질 때는 빨리 다가가고, 트이면 천천히 물러난다
+    const room = clearance(cam.dist, sy, cy, cp, sp) / cam.dist;
+    cam.room = damp(cam.room, room, room < cam.room ? 16 : 2.6, dt);
+    const d = cam.dist * cam.room;
+    eye.set(at.x + sy * cp * d, at.y + sp * d, at.z + cy * cp * d);
+    eye.y = Math.max(eye.y, terrain.heightAt(eye.x, eye.z) + 0.3, 0.3);
     camera.position.copy(eye);
-    camera.lookAt(cam.at);
+    camera.lookAt(at);
+    const wide = state.playing && !calm.matches ? smoothstep(WALK + 0.6, RUN, state.speed) * 5 : 0;
+    cam.wide = damp(cam.wide, wide, 3, dt);
+    camera.fov = cam.fov + cam.wide;
     if (!state.playing && innerWidth > 760) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
     else if (camera.view?.enabled) camera.clearViewOffset();
+    camera.updateProjectionMatrix();
   }
 
   // ── 한 프레임 ───────────────────────────
-  let time = 0, hudT = 0, frame = 0;
+  let time = 0, hudT = 0, frame = 0, lite = false;
   function step(dt) {
     time += dt;
     const go = !state.paused;
@@ -339,18 +413,16 @@ async function boot() {
       if (input.hit('KeyJ') || input.hit('Tab')) journal.open();
       if (input.hit('KeyM')) toggleMap();
       if (input.hit('KeyF') && state.grounded) state.sit = !state.sit;
-      // 물리를 잘게 나눠 느린 기기에서도 똑같이 움직이게 한다
-      const n = Math.ceil(dt / (1 / 60));
-      for (let i = 0; i < n; i++) move(dt / n);
+      simulate(dt);
       state.hour += dt * HOURS_PER_SEC * (state.sit ? 14 : 1);
       if (state.hour >= 24) { state.hour -= 24; state.day++; }
       if (state.observing > 0) { state.observing -= dt; if (state.observing <= 0) { state.observing = 0; finishObserve(); } }
       state.subject = nearestTarget();
     }
     if (go) {
-      nubi.root.position.copy(state.pos);
-      nubi.root.rotation.y = state.yaw;
-      const stepped = nubi.update(dt, { ...state, vy: state.vel.y, write: state.observing > 0 });
+      nubi.root.position.copy(state.view);
+      nubi.root.rotation.y = state.viewYaw;
+      const stepped = nubi.update(dt, { ...state, yaw: state.viewYaw, vy: state.vel.y, calm: calm.matches, write: state.observing > 0 });
       if (stepped) { sound.footstep(false); if (state.speed > 6.5) puff(1, 0.4); }
       critters.update(dt, time, state.pos, sky.night);
       props.update(dt, time, sky.night);
@@ -365,7 +437,7 @@ async function boot() {
     }
     follow(dt, time);
     nature.update(time, state.pos);
-    sky.update(state.hour, dt, time, state.pos, camera.position);
+    sky.update(state.hour, dt, time, state.view, camera.position);
 
     const night = isNight(state.hour);
     for (const t of targets) {
@@ -373,7 +445,7 @@ async function boot() {
       m.visible = state.playing && !!p && !journal.has(t.id) && (t.when !== 'night' || night) && p.distanceToSquared(state.pos) < 75 * 75;
       if (m.visible) { m.position.set(p.x, p.y + Math.min(t.lift * 1.25 + 0.75, 4.5) + Math.sin(time * 2.6) * 0.12, p.z); m.rotation.y = time * 1.8; m.scale.setScalar(1 + clamp(p.distanceTo(state.pos) / 30, 0, 2)); }
     }
-    renderer.shadowMap.needsUpdate = frame++ % 2 === 0;
+    renderer.shadowMap.needsUpdate = !lite || frame++ % 2 === 0;
     renderer.render(scene, camera);
     hud(dt);
     input.endFrame();
@@ -398,6 +470,8 @@ async function boot() {
 
   // 시작 위치 정리
   state.pos.y = Math.max(floorAt(), -0.62);
+  state.view.copy(state.pos);
+  prev.p.copy(state.pos);
   cam.at.set(state.pos.x, state.pos.y + 1.25, state.pos.z);
   critters.update(0.016, 0, state.pos, 0);
   nature.update(0, state.pos, true);
@@ -412,7 +486,7 @@ async function boot() {
     frames++; span += raw;
     if (span > 2) {
       slow = frames / span < 38 ? slow + 1 : 0;
-      if (slow >= 2 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); renderer.setPixelRatio(ratio); resize(); slow = 0; }
+      if (slow >= 2 && ratio > 0.8) { lite = true; ratio = Math.max(0.8, ratio * 0.8); renderer.setPixelRatio(ratio); resize(); slow = 0; }
       frames = span = 0;
     }
   });

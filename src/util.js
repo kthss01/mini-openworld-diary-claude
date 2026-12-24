@@ -7,6 +7,13 @@ export const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 export const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
+/** 넘치지 않는 스프링: o[key]를 target으로, 속도 o[key + 'V']까지 이어지게 옮긴다. */
+export function spring(o, key, target, omega, dt) {
+  const vk = `${key}V`, x = o[key] - target, v = o[vk] ?? 0;
+  const k = (v + omega * x) * dt, e = Math.exp(-omega * dt);
+  o[vk] = (v - omega * k) * e;
+  return (o[key] = target + (x + k) * e);
+}
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const dampAngle = (a, b, rate, dt) => a + wrapAngle(b - a) * (1 - Math.exp(-rate * dt));
 

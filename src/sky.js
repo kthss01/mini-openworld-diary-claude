@@ -148,8 +148,13 @@ export class Sky {
     const dir = day ? this.sunDir : moon;
     this.light.color.copy(s.sun);
     this.light.intensity = s.si;
-    this.light.target.position.copy(focus);
-    this.light.position.copy(focus).addScaledVector(_d.set(dir.x, Math.max(dir.y, 0.28), dir.z).normalize(), 130);
+    _d.set(dir.x, Math.max(dir.y, 0.28), dir.z).normalize();
+    const texel = 84 / this.light.shadow.mapSize.x;
+    _r.crossVectors(_up, _d).normalize(); _t.crossVectors(_d, _r);
+    const a1 = focus.dot(_r), a2 = focus.dot(_t);
+    const aim = this.light.target.position.copy(focus)
+      .addScaledVector(_r, Math.round(a1 / texel) * texel - a1).addScaledVector(_t, Math.round(a2 / texel) * texel - a2);
+    this.light.position.copy(aim).addScaledVector(_d, 130);
     this.hemi.color.copy(s.hemi);
     this.hemi.intensity = s.hi;
 
@@ -175,4 +180,4 @@ export class Sky {
     w.uFog.value.copy(s.low);
   }
 }
-const _d = new THREE.Vector3(), _w = C('#ffffff'), _n = C('#7f8bc0'), _nw = C('#7c8cc4');
+const _d = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _w = C('#ffffff'), _n = C('#7f8bc0'), _nw = C('#7c8cc4');
