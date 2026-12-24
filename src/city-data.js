@@ -69,7 +69,10 @@ export const SUBJECTS = [
 ];
 
 /** 게임 방 건물 */
-export const GAMES_AT = { x: 39.5, z: -17, yaw: -0.6 };
+export const GAMES_AT = [
+  { x: 39.5, z: -17, yaw: -0.6, name: '반 박자 광장' }, { x: -94.5, z: 101.5, yaw: Math.PI, name: '공룡 놀이터' }, { x: -149, z: -89.9, yaw: 0, name: '담벼락 마을' },
+  { x: -31, z: -150.4, yaw: Math.PI / 2, name: '이불 빨래 아파트' }, { x: 177.6, z: -86.2, yaw: Math.PI, name: '강 건너 동네' },
+];
 
 /** 세워 둔 자동차: [종류, x, z, 방향]. 앞의 넷은 시작 자리에서 바로 보이는 광장 주차 칸, 나머지는 길가에 바싹 붙여 세운다. */
 export const CAR_SPOTS = [

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { damp } from './util.js';
 import { feelOf } from './drive.js';
+import { racks, vehicle } from './atlas.js';
 import { loadSave, writeSave } from './journal.js';
 
 // 탈 수 있는 차를 알아보게 하는 것들: 처음 한 번의 안내, 차 위의 말풍선, 지도 표시, 타는 동안의 속도와 조작 안내.
@@ -78,24 +79,16 @@ export class DriveGuide {
     });
   }
 
-  /** 지도 위의 자동차. X, Y는 세상 좌표를 지도 좌표로 바꾸는 함수 */
-  map(g, X, Y, big, px) {
-    const { state: s, now, list } = this.cars, mine = s.pos, here = list.filter((c) => c !== now && !c.lent);
-    const first = here.reduce((a, c) => { const d = Math.hypot(c.x - mine.x, c.z - mine.z); return !a || d < a[0] ? [d, c] : a; }, null)?.[1];
-    for (const c of here) {
-      let x = X(c.x) - px / 2, y = Y(c.z) - px / 2;
-      const far = Math.hypot(x, y), edge = px / 2 - 24;
-      if (!big && far > edge) { if (c !== first) continue; x *= edge / far; y *= edge / far; } // 멀면 가장 가까운 한 대만 가장자리에
-      const w = big ? 11 : 14;
-      g.save();
-      g.translate(x + px / 2, y + px / 2);
-      g.lineWidth = 3; g.strokeStyle = '#4a4152'; g.lineJoin = 'round';
-      g.beginPath();
-      g.moveTo(-w, w * 0.45); g.lineTo(-w, -w * 0.1); g.lineTo(-w * 0.55, -w * 0.2); g.lineTo(-w * 0.3, -w * 0.75); g.lineTo(w * 0.4, -w * 0.75); g.lineTo(w * 0.62, -w * 0.2); g.lineTo(w, -w * 0.05); g.lineTo(w, w * 0.45); g.closePath();
-      g.fillStyle = feelOf(c.kind).color; g.stroke(); g.fill();
-      g.fillStyle = '#4a4152';
-      for (const q of [-0.5, 0.5]) { g.beginPath(); g.arc(w * q, w * 0.48, w * 0.27, 0, 7); g.fill(); }
-      g.restore();
+  /** 작은 지도 위의 탈것. X, Y는 세상 좌표를 지도 좌표로 바꾸는 함수 */
+  map(g, X, Y, px) {
+    const { state: s, now, list } = this.cars, far = new Set();
+    const here = racks(list.filter((c) => c !== now && !c.lent)).map((q) => ({ ...q, d: Math.hypot(q.x - s.pos.x, q.z - s.pos.z) })).sort((a, b) => a.d - b.d);
+    for (const q of here) {
+      let x = X(q.x) - px / 2, y = Y(q.z) - px / 2;
+      const d = Math.hypot(x, y), edge = px / 2 - 28, two = q.kind === 4 || q.kind > 5;
+      const first = !far.has(two); far.add(two);
+      if (d > edge) { if (!first) continue; x *= edge / d; y *= edge / d; } // 멀면 가장 가까운 자동차와 두 바퀴를 하나씩만 가장자리에
+      vehicle(g, x + px / 2, y + px / 2, 17, q.kind, q.list.length);
     }
   }
 }

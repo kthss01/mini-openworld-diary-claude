@@ -71,7 +71,10 @@ export const SUBJECTS = [
 ];
 
 /** 게임 방 건물: 어린이공원 안, 작은 축구장 옆 */
-export const GAMES_AT = { x: 1, z: 56, yaw: Math.PI / 2 };
+export const GAMES_AT = [
+  { x: 1, z: 56, yaw: Math.PI / 2, name: '우산각어린이공원' }, { x: 31.9, z: -153.3, yaw: Math.PI / 2, name: '신설동역 뒷길' }, { x: -121.5, z: -74.7, yaw: Math.PI / 2, name: '감나무 한옥 옆' },
+  { x: -133, z: 135.6, yaw: Math.PI / 2, name: '만물 마당' }, { x: 228.8, z: 8.6, yaw: -Math.PI / 2, name: '용두동 길목' },
+];
 
 /** 길가에 세워 둔 마을버스: [종류, x, z, 방향]. 스쿠터와 자전거, 자동차의 자리는 town-plan.js의 PLAN.rides에 있다. */
 export const CAR_SPOTS = [

@@ -1,0 +1,31 @@
+/* 큰 지도 (M). 색과 글꼴은 style.css의 변수를 쓴다. */
+#atlas { margin: auto; padding: 0; border: 0; background: none; color: inherit; width: max-content; max-width: 96vw; max-height: none; }
+#atlas::backdrop { background: #2b334d73; }
+#atlas .sheet { --m: min(calc(100vh - 84px), calc(96vw - 400px), 800px); display: grid; grid-template-columns: var(--m) 316px; gap: 20px; width: auto; max-width: none; height: var(--m); padding: 18px; overflow: hidden; box-sizing: content-box; }
+.atlas-map { position: relative; min-width: 0; }
+.atlas-map canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; touch-action: none; }
+.atlas-zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
+.atlas-zoom button { width: 44px; height: 44px; font-size: 28px; font-weight: 700; line-height: 1; background: var(--paper); border-radius: 12px; box-shadow: 0 3px 0 #40394a26; }
+.atlas-side { display: flex; flex-direction: column; min-height: 0; }
+.atlas-side header { display: flex; align-items: center; justify-content: space-between; }
+.atlas-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.atlas-tabs button { min-height: 38px; padding: 2px 12px; font-size: 18px; font-weight: 700; background: #f0e6d2; border-radius: 10px; }
+.atlas-tabs button[aria-pressed="true"] { color: var(--paper); background: var(--coral); }
+.atlas-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #cdbb98 transparent; }
+.atlas-list button { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 5px 8px; text-align: left; border-radius: 10px; }
+.atlas-list button:hover { background: #f0e6d2; }
+.atlas-list button[aria-pressed="true"] { background: #dfe9f6; }
+.atlas-list canvas { width: 30px; height: 30px; }
+.atlas-list strong { display: block; font-size: 19px; line-height: 1.15; }
+.atlas-list small { display: block; font-size: 16px; line-height: 1.15; color: #6b6173; }
+.atlas-list em { font-size: 17px; font-style: normal; font-variant-numeric: tabular-nums; color: #6b6173; }
+.atlas-list p, .atlas-card p { font-size: 18px; line-height: 1.25; color: #6b6173; }
+.atlas-card { margin-top: 10px; padding-top: 12px; min-height: 118px; border-top: 2px solid #e6dcc8; }
+.atlas-card strong { display: block; font-size: 22px; line-height: 1.2; }
+.atlas-card button { width: 100%; min-height: 44px; margin-top: 8px; font-size: 20px; font-weight: 700; background: #f0e6d2; border-radius: 12px; }
+.atlas-card button.main { color: var(--paper); background: var(--blue); }
+
+@media (max-width: 860px) {
+  #atlas .sheet { grid-template-columns: 1fr; width: 88vw; height: auto; max-height: 92dvh; overflow-y: auto; box-sizing: border-box; }
+  .atlas-list { max-height: 34vh; flex: none; }
+}

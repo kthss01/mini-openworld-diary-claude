@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, smoothstep, spring, wrapAngle } from './util.js';
 import { MAP, MAPS, MAP_TAG, mapFromUrl } from './maps.js';
 import { mountMapPicker } from './map-picker.js';
-import { SUBJECTS, PLACES, START, ELSEWHERE, isNight, timeLabel } from './data.js';
+import { SUBJECTS, PLACES, FOREST_GAMES, START, ELSEWHERE, isNight, timeLabel } from './data.js';
 import { Terrain, SIZE, HALF } from './terrain.js';
 import { Nature, Colliders, wind } from './nature.js';
 import { Props } from './props.js';
@@ -26,6 +26,7 @@ import { loadWorld } from './worlds.js';
 import { Food } from './food.js';
 import { takeFoodPictures } from './food-models.js';
 import { Shop } from './shop.js';
+import { Atlas, gamepad, racks, rackName } from './atlas.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
@@ -154,56 +155,44 @@ async function boot() {
 
   // ── 미니맵 ───────────────────────────
   const map = $('map'), mctx = map.getContext('2d'), mapImg = terrain.mapCanvas();
-  let bigMap = false;
-  const toggleMap = () => { bigMap = !bigMap; map.parentElement.classList.toggle('big', bigMap); map.parentElement.setAttribute('aria-expanded', bigMap); drawMap(); };
-  map.parentElement.addEventListener('click', toggleMap);
+  map.parentElement.addEventListener('click', () => { map.parentElement.blur(); openMap(); });
+  /** 관찰 거리와 내가 놓은 블록 */
+  function drawFinds(g, X, Y, r, near) {
+    for (const t of targets) {
+      if (!t.p) continue;
+      const done = journal.has(t.id);
+      if (!done && Math.hypot(t.p.x - state.pos.x, t.p.z - state.pos.z) > near) continue;
+      const x = X(t.p.x), y = Y(t.p.z);
+      g.beginPath(); g.arc(x, y, r, 0, 7);
+      g.fillStyle = done ? '#e0705d' : '#fffaf0'; g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#4a4152'; g.stroke();
+      g.fillStyle = done ? '#fffaf0' : '#4a4152';
+      g.font = `700 ${r * 1.35}px Gaegu, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(done ? '✓' : t.when === 'night' ? '☾' : '?', x, y + 1);
+    }
+    g.fillStyle = '#a5683f';
+    const w = Math.max(X(1) - X(0), 2), size = g.canvas.width;
+    for (const b of blocks.all()) {
+      const x = X(b.x), y = Y(b.z);
+      if (x > -w && y > -w && x < size && y < size) g.fillRect(x, y, w, w);
+    }
+  }
   function drawMap() {
-    const px = bigMap ? 640 : 300;
-    if (map.width !== px) map.width = map.height = px;
-    const span = bigMap ? SIZE : 190, k = px / span;
-    const cx = bigMap ? 0 : state.pos.x, cz = bigMap ? 0 : state.pos.z;
+    const px = 300, span = 190, k = px / span, cx = state.pos.x, cz = state.pos.z;
     const X = (x) => (x - cx) * k + px / 2, Y = (z) => (z - cz) * k + px / 2;
     mctx.fillStyle = '#7fb9c9';
     mctx.fillRect(0, 0, px, px);
     mctx.imageSmoothingEnabled = true;
     mctx.drawImage(mapImg, X(-HALF), Y(-HALF), SIZE * k, SIZE * k);
-    for (const t of targets) {
-      if (!t.p) continue;
-      const done = journal.has(t.id);
-      if (!done && !bigMap && Math.hypot(t.p.x - state.pos.x, t.p.z - state.pos.z) > 90) continue;
-      const x = X(t.p.x), y = Y(t.p.z);
-      mctx.beginPath(); mctx.arc(x, y, bigMap ? 11 : 13, 0, 7);
-      mctx.fillStyle = done ? '#e0705d' : '#fffaf0'; mctx.fill();
-      mctx.lineWidth = 3; mctx.strokeStyle = '#4a4152'; mctx.stroke();
-      mctx.fillStyle = done ? '#fffaf0' : '#4a4152';
-      mctx.font = '700 17px Gaegu, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
-      mctx.fillText(done ? '✓' : t.when === 'night' ? '☾' : '?', x, y + 1);
-    }
-    for (const h of [...games.gates.map((g) => ({ ...g.door, small: 0.72 })), ...games.houses]) { // 게임 방과 게임하러 가는 곳
-      const x = X(h.x), y = Y(h.z), w = (bigMap ? 13 : 17) * (h.small ?? 1);
-      mctx.beginPath(); mctx.roundRect(x - w, y - w * 0.62, w * 2, w * 1.24, w * 0.6);
-      mctx.fillStyle = '#7cc2ac'; mctx.fill(); mctx.lineWidth = 3; mctx.strokeStyle = '#4a4152'; mctx.stroke();
-      mctx.fillStyle = '#4a4152'; mctx.fillRect(x - w * 0.75, y - w * 0.09, w * 0.56, w * 0.18); mctx.fillRect(x - w * 0.56, y - w * 0.28, w * 0.18, w * 0.56);
-      mctx.fillStyle = '#d65f4c'; mctx.beginPath(); mctx.arc(x + w * 0.5, y, w * 0.2, 0, 7); mctx.fill();
-    }
-    food.drawMap(mctx, X, Y, bigMap);
-    mctx.fillStyle = '#a5683f';
-    for (const b of blocks.all()) {
-      const x = X(b.x), y = Y(b.z), w = Math.max(k, 2);
-      if (x > -w && y > -w && x < px && y < px) mctx.fillRect(x, y, w, w);
-    }
-    if (bigMap) {
-      mctx.font = '700 19px Gaegu, sans-serif'; mctx.textAlign = 'center';
-      for (const p of Object.values(PLACES)) {
-        mctx.lineWidth = 5; mctx.strokeStyle = 'rgba(255,250,240,.9)'; mctx.fillStyle = '#4a4152';
-        mctx.strokeText(p.name, X(p.x), Y(p.z) + 25); mctx.fillText(p.name, X(p.x), Y(p.z) + 25);
-      }
-    }
-    cars?.guide.map(mctx, X, Y, bigMap, px);
+    drawFinds(mctx, X, Y, 13, 90);
+    for (const h of games.gates) gamepad(mctx, X(h.door.x), Y(h.door.z), 12);
+    for (const h of games.houses) gamepad(mctx, X(h.x), Y(h.z), 17);
+    food.drawMap(mctx, X, Y);
+    cars?.guide.map(mctx, X, Y, px);
     for (const f of walkers.here) {
       let x = X(f.group.position.x) - px / 2, y = Y(f.group.position.z) - px / 2;
       const far = Math.hypot(x, y), edge = px / 2 - 20;
-      if (!bigMap && far > edge) { x *= edge / far; y *= edge / far; } // 멀리 있으면 지도 가장자리에 방향만
+      if (far > edge) { x *= edge / far; y *= edge / far; } // 멀리 있으면 지도 가장자리에 방향만
       mctx.beginPath(); mctx.arc(x + px / 2, y + px / 2, 12, 0, 7);
       mctx.fillStyle = f.color; mctx.fill(); mctx.lineWidth = 4; mctx.strokeStyle = '#fffaf0'; mctx.stroke();
     }
@@ -214,6 +203,41 @@ async function boot() {
     mctx.fillStyle = '#5d83bd'; mctx.fill(); mctx.lineWidth = 4; mctx.strokeStyle = '#fffaf0'; mctx.stroke();
     mctx.restore();
   }
+
+  // ── 큰 지도와 순간 이동 ───────────────────────────
+  /** (x, z) 둘레에서 설 수 있는 가장 가까운 자리 [x, y, z]. from: 이만큼은 떨어진 곳부터 */
+  function landing(x, z, from = 0) {
+    const q = new THREE.Vector3(), lift = (a, b, y) => Math.max(y, props.floorAt(a, b, y + 1), blocks.floorAt(a, b, y + 1, 0.3));
+    for (let r = from; r < 60; r += r < 12 ? 0.8 : 2) for (let i = 0, n = r ? 8 + Math.floor(r) : 1; i < n; i++) {
+      const a = (i / n) * 6.2832, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, y = terrain.heightAt(px, pz);
+      if (y < 0.45 || Math.hypot(px, pz) > HALF - 12 || terrain.slopeAt(px, pz) > 0.45) continue;
+      const f = lift(px, pz, y);
+      if (f > y + 1.05) continue;
+      colliders.resolve(q.set(px, f, pz), 0.45);
+      if (Math.hypot(q.x - px, q.z - pz) > 0.01 || [0.4, 1, 1.6].some((h) => blocks.solid(px, f + h, pz))) continue;
+      return [px, f, pz];
+    }
+    return [0, terrain.heightAt(0, 0), 0];
+  }
+  const getOff = () => { cars?.leave(true); builder.toggle(false); };
+  const clear = () => { getOff(); rooms.warp(null); };
+  /** 지도에서 고른 곳으로. from: 물건에서 떨어질 거리, yaw가 없으면 고른 곳을 바라본다 */
+  function travel(x, z, from = 0, yaw = null) {
+    rooms.hop(getOff, () => { const [a, y, b] = landing(x, z, from); return [a, y, b, yaw ?? (Math.hypot(x - a, z - b) > 0.3 ? Math.atan2(x - a, z - b) : state.yaw)]; });
+  }
+  function mapPins() {
+    const out = [], add = (tab, name, sub, x, z, go, more) => out.push({ tab, name, sub, x, z, go, ...more }), into = (d) => Math.PI + d.yaw;
+    if (cars) for (const r of racks(cars.list.filter((c) => c !== cars.now && !c.lent))) add('ride', rackName(r.list), '', r.x, r.z, () => { const c = r.list[Math.floor(r.list.length / 2)]; travel(c.x, c.z, 1.6); }, { kind: r.kind, n: r.list.length });
+    for (const h of games.houses) add('game', '게임방', h.name, h.x, h.z, () => travel(h.door.x, h.door.z, 0, into(h.door)), { enter: () => games.enter(h.door, null, clear) });
+    for (const g of games.gates) add('game', g.name, '게임으로 바로 이어지는 문', g.door.x, g.door.z, () => travel(g.door.x, g.door.z, 0, into(g.door)), { small: true, enter: () => games.enter(g.door, g.game, clear) });
+    for (const d of rooms.doors) add('door', d.name, '', d.x, d.z, () => travel(d.x, d.z, 0, d.yaw), { enter: () => rooms.enter(d, clear) });
+    for (const s of food.outside) { const p = food.pin(s); add('food', p.name, p.sub, s.x, s.z, () => travel(s.x, s.z, 0.8)); }
+    for (const p of Object.values(PLACES)) add('place', p.name, '', p.x, p.z, () => travel(p.x, p.z));
+    for (const f of walkers.list.values()) { const l = f.buf.at(-1); if (l) add('friend', f.name, '', l.x, l.z, () => visit(f), { color: f.color }); }
+    return out;
+  }
+  const atlas = new Atlas({ image: mapImg, size: SIZE, state, input, sound, pins: mapPins, go: (x, z) => travel(x, z), extra: (g, X, Y) => drawFinds(g, X, Y, 17, Infinity) });
+  function openMap(tab) { if (state.playing && !state.paused && !(state.observing > 0) && !rooms.trip) atlas.open(tab); }
 
   // ── 화면 글 ───────────────────────────
   let toastTimer = 0;
@@ -610,12 +634,14 @@ async function boot() {
   // ── 게임 방 ───────────────────────────
   const games = new Games({
     scene, camera, hero, state, cam, input, sound, sky, walkers, above, coarse, toast, portraits, calm: matchMedia('(prefers-reduced-motion: reduce)'),
-    party: () => party, rank: () => sync.rank, where: world?.gamesWhere ?? '언덕 위의 집 남쪽에', openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); }, onPrize: (n) => shop.earn(n),
+    party: () => party, rank: () => sync.rank, openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); }, onPrize: (n) => shop.earn(n),
   });
   for (const g of props.gates ?? []) { games.addGate(g); props.doors.push({ id: `games-${g.game}`, name: '게임', x: g.x, z: g.z, yaw: g.yaw + Math.PI, room: 'games' }); }
   {
-    const { door } = games.addHouse({ ...(world?.GAMES_AT ?? { x: 0, z: 25, yaw: -2.2 }), ground: (x, z) => terrain.heightAt(x, z), colliders });
-    props.doors.push({ id: 'games', name: '게임 방', x: door.x, z: door.z, yaw: door.yaw + Math.PI, room: 'games' }); // 문 앞에 블록을 놓지 못하게
+    for (const [i, at] of (world?.GAMES_AT ?? FOREST_GAMES).entries()) {
+      const { door } = games.addHouse({ ...at, ground: (x, z) => terrain.heightAt(x, z), colliders });
+      props.doors.push({ id: i ? `games${i}` : 'games', name: '게임 방', x: door.x, z: door.z, yaw: door.yaw + Math.PI, room: 'games' }); // 문 앞에 블록을 놓지 못하게
+    }
   }
 
   // ── 캐릭터 고르기 ───────────────────────────
@@ -945,7 +971,7 @@ async function boot() {
       if (input.hit('KeyE')) act();
       highFive();
       if (input.hit('KeyJ') || input.hit('Tab')) journal.open();
-      if (input.hit('KeyM')) toggleMap();
+      if (input.hit('KeyM')) openMap();
       if (input.hit('KeyC')) $('btn-friends').click();
       if (input.hit('KeyF') && state.grounded) state.sit = !state.sit;
       simulate(dt);
@@ -1043,7 +1069,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, shop, games, food, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, shop, atlas, travel, games, food, get party() { return party; } };
 }
 
 boot().catch((e) => {

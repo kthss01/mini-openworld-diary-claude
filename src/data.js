@@ -104,3 +104,9 @@ export function timeLabel(h) {
   if (h < 19.2) return '해 질 녘';
   return '밤';
 }
+
+/** 숲의 게임방 자리 (도시와 신설동의 자리는 city-data.js, town-data.js) */
+export const FOREST_GAMES = [
+  { x: 0, z: 25, yaw: -2.2, name: '언덕 위의 집' }, { x: -60.5, z: 117.6, yaw: 0, name: '한숨 꽃밭' }, { x: 155.1, z: 47.4, yaw: 0, name: '모닥불 쉼터' },
+  { x: 4.7, z: -117.7, yaw: -Math.PI / 2, name: '할머니 나무' }, { x: -212.6, z: -36, yaw: Math.PI, name: '일곱 돌의 뜰' },
+];

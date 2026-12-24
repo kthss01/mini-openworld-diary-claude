@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/food.css">
   <link rel="stylesheet" href="css/drive.css">
   <link rel="stylesheet" href="css/shop.css">
+  <link rel="stylesheet" href="css/atlas.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
   <script type="module" src="src/main.js"></script>
 </head>
@@ -59,7 +60,7 @@
         <dt>B</dt><dd>블록 짓기 (E 놓기, Q 들기, R 돌리기)</dd>
         <dt>Enter</dt><dd>친구와 채팅</dd>
         <dt>F</dt><dd>앉아 쉬기 (시간이 빨리 흘러요)</dd>
-        <dt>J / M</dt><dd>수첩 / 큰 지도</dd>
+        <dt>J / M</dt><dd>수첩 / 큰 지도 (탈것과 게임방 찾기, 고른 곳으로 바로 이동)</dd>
         <dt>C</dt><dd>캐릭터 바꾸기, 함께 걷기</dd>
       </dl>
       <p class="credit">신설동의 길과 건물 자리, 가게 이름은 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>의 지도를 바탕으로 했어요. 겉모습과 차림표, 값은 이 게임이 지어낸 것이에요.</p>
@@ -67,7 +68,7 @@
       <button id="btn-reset" type="button">처음부터 다시</button>
     </section>
 
-    <button id="minimap" type="button" aria-label="지도 크게 보기" aria-expanded="false"><canvas id="map" width="300" height="300"></canvas></button>
+    <button id="minimap" type="button" aria-label="큰 지도 열기" aria-haspopup="dialog"><canvas id="map" width="300" height="300"></canvas></button>
 
     <button id="prompt" type="button"><kbd>E</kbd><span id="prompt-name"></span></button>
 

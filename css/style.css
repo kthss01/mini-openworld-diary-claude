@@ -130,7 +130,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 #minimap { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: 152px; height: 152px; padding: 0; border-radius: 50%; border: 5px solid var(--paper); overflow: hidden; box-shadow: 0 3px 0 #40394a26; }
 #minimap canvas { width: 100%; height: 100%; display: block; }
-#minimap.big { --s: min(76vmin, 640px); width: var(--s); height: var(--s); border-radius: 18px; left: calc(50% - var(--s) / 2); bottom: calc(50% - var(--s) / 2); z-index: 2; }
 
 #prompt { position: absolute; left: 50%; bottom: 17vh; display: flex; align-items: center; gap: 11px; padding: 9px 20px 9px 11px; font-size: 22px; font-weight: 700; white-space: nowrap; background: var(--paper); border-radius: 14px; box-shadow: 0 4px 0 #40394a30; opacity: 0; visibility: hidden; transform: translate(-50%, 10px); transition: opacity .16s, transform .16s; }
 #prompt.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
@@ -235,8 +234,7 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   #room-list li { gap: 8px; }
   .sheet { padding: 16px; max-height: 92dvh; overflow-y: auto; }
   #help { top: 132px; right: auto; left: 16px; z-index: 1; }
-  #minimap:not(.big) { width: 92px; height: 92px; bottom: auto; left: auto; top: 134px; right: 16px; border-width: 4px; }
-  #minimap.big { --s: 92vw; }
+  #minimap { width: 92px; height: 92px; bottom: auto; left: auto; top: 134px; right: 16px; border-width: 4px; }
   #kinds { grid-template-columns: repeat(8, 1fr); gap: 3px; width: calc(100vw - 16px); }
   #kinds button { padding: 2px; font-size: 14px; white-space: nowrap; overflow: hidden; }
   #chat-form { top: 134px; bottom: auto; width: calc(100vw - 140px); }

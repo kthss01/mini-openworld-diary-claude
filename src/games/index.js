@@ -57,15 +57,15 @@ export class Games {
 
   // ── 건물 ───────────────────────────
   /** 게임 방 건물을 세운다. 배경을 바꾸면 clearHouses()로 치우고 다시 세우면 된다. */
-  addHouse({ x, z, yaw = 0, ground, colliders = null, parent = this.scene }) {
+  addHouse({ x, z, yaw = 0, name = '', ground, colliders = null, parent = this.scene }) {
     const h = buildHouse({ x, z, yaw, ground, colliders });
-    h.x = x; h.z = z;
+    h.x = x; h.z = z; h.name = name;
     parent.add(h.group);
     this.houses.push(h);
     return h;
   }
   /** 한 가지 게임으로 바로 이어지는 바깥의 자리(축구장, 시장 입구). 끝나면 로비로 가고, 나오면 이 앞에 선다. */
-  addGate({ game, x, y, z, yaw = 0, r = 2.4 }) { if (IDS.includes(game)) this.gates.push({ game, r, door: { x, y, z, yaw } }); }
+  addGate({ game, x, y, z, yaw = 0, r = 2.4 }) { if (IDS.includes(game)) this.gates.push({ game, name: nameOf(game), r, door: { x, y, z, yaw } }); }
   clearHouses() { for (const h of this.houses.splice(0)) h.group.removeFromParent(); }
 
   get inside() { return this.state.room === 'games' || !!this.play; }
@@ -73,10 +73,10 @@ export class Games {
   savePos() { const d = this.inside && this.door; return d ? [d.x, d.y, d.z] : this.state.pos.toArray(); }
 
   #blink(fn) { if (!this.trip) this.trip = { t: 0, fn }; }
-  /** game: 들어가자마자 시작 창을 열 게임 */
-  enter(door, game = null) {
+  /** game: 들어가자마자 시작 창을 열 게임, before(): 화면이 가려진 뒤 먼저 할 일 */
+  enter(door, game = null, before = null) {
     this.sound.puff(520, 0.22, 0.14); this.sound.tone(392, { dur: 0.3, vol: 0.07, type: 'triangle', to: 587 });
-    this.#blink(() => { this.#toLobby(door); if (game) setTimeout(() => { if (this.state.room === 'games' && !this.play && !this.room && !this.ui.busy) this.setup(game); }, 420); });
+    this.#blink(() => { before?.(); this.#toLobby(door); if (game) setTimeout(() => { if (this.state.room === 'games' && !this.play && !this.room && !this.ui.busy) this.setup(game); }, 420); });
   }
   #toLobby(door = this.door ?? this.houses[0]?.door) {
     this.door = door;
@@ -92,7 +92,7 @@ export class Games {
     this.ui.pause.hidden = true;
     this.state.room = 'games';
     this.lobby.group.visible = this.hero.root.visible = this.above.visible = true;
-    this.body = newBody(0, 1.8, Math.PI); this.turnYaw = Math.PI;
+    this.body = newBody((Math.random() - 0.5) * 5, 1 + Math.random() * 2, Math.PI); this.turnYaw = Math.PI; // 친구와 한자리에 겹쳐 서지 않게
     Object.assign(this.view, { yaw: 0, pitch: 0.2, dist: 5.6, at: null, near: null });
     Object.assign(this.state, { sit: false, glide: false, swim: false, observing: 0 });
     this.#mirror();
@@ -495,7 +495,7 @@ export class Games {
     }
     if (this.told.has(sid) || this.play) return;
     this.told.add(sid);
-    if (!this.inside) this.toast(`${f.name}, 게임 방에서 친구를 모아요`, `${nameOf(game)} · ${this.where} 게임 방이 있어요.`); // 밖에 있는 친구에게는 한 번만 살짝 알린다
+    if (!this.inside) this.toast(`${f.name}, 게임 방에서 친구를 모아요`, `${nameOf(game)} · 지도(M)에서 가까운 게임방을 고르면 바로 갈 수 있어요.`); // 밖에 있는 친구에게는 한 번만 살짝 알린다
     else this.sound.chat();
   }
   #called(f, d) {

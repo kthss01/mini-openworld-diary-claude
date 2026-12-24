@@ -39,10 +39,10 @@ export class Interiors {
   /** 화면을 잠깐 가리고, 다 가려진 순간에 fn을 부른다. */
   #blink(fn) { this.trip = { t: 0, fn }; this.action = null; }
 
-  enter(door) {
+  enter(door, before = null) {
     this.sound.puff(520, 0.22, 0.14); this.sound.tone(294, { dur: 0.25, vol: 0.06, type: 'triangle', to: 392 });
     this.#blink(() => {
-      this.warp(door.id);
+      before?.(); this.warp(door.id);
       const [x, z] = this.room.door, p = this.#world(x, z + 3.2);
       this.#stand(p.x, ROOM_Y, p.z, door.yaw, door.yaw + Math.PI, 0.4);
     });
@@ -54,6 +54,17 @@ export class Interiors {
     this.#blink(() => {
       this.warp(null);
       this.#stand(d.x, this.ground(d.x, d.z), d.z, d.yaw + Math.PI, this.outlook(d), 0.22);
+    });
+  }
+  /** 지도에서 고른 곳으로 순간 이동. before(): 화면이 가려진 순간에 먼저 할 일(차에서 내리기), at(): 설 자리 [x, y, z, yaw] */
+  hop(before, at) {
+    this.sound.puff(700, 0.3, 0.14); this.sound.tone(392, { dur: 0.35, vol: 0.06, type: 'triangle', to: 784 });
+    this.#blink(() => {
+      before(); this.warp(null);
+      const [x, y, z, yaw] = at();
+      let best = yaw + Math.PI, far = 0;
+      for (const a of [Math.PI, 2.5, -2.5, 1.8, -1.8, 1.1, -1.1]) { const n = this.open?.({ x, z }, yaw + a) ?? 9; if (n > far + 1) { far = n; best = yaw + a; } }
+      this.#stand(x, y, z, yaw, best, 0.26);
     });
   }
   /** 문을 나설 때 카메라가 설 쪽. 벽이나 간판에 박히지 않게 가장 트인 쪽을 고른다. */

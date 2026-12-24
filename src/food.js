@@ -293,18 +293,20 @@ export class Food {
 
   // ── 지도 ───────────────────────────
   /** 먹을 것이 있는 곳에 주황색 점을 찍는다. X, Y: 세계 좌표를 지도 좌표로 바꾸는 함수 */
-  drawMap(c, X, Y, big) {
+  /** 큰 지도에 쓸 이름과 설명 */
+  pin(s) { const names = menuOf(s).map((id) => FOODS[id].name), name = s.name ?? s.look?.name; return { name: name ?? names[0], sub: name ? names.slice(0, 3).join(', ') : '' }; }
+  drawMap(c, X, Y) {
     const p = this.state.pos, dot = (x, z, full = true) => {
-      if (!big && Math.hypot(x - p.x, z - p.z) > 90) return;
+      if (Math.hypot(x - p.x, z - p.z) > 90) return;
       c.globalAlpha = full ? 1 : 0.4;
-      c.beginPath(); c.arc(X(x), Y(z), big ? 6 : 8, 0, 7); c.fillStyle = '#f2993f'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#4a4152'; c.stroke();
-      c.beginPath(); c.ellipse(X(x) + 4, Y(z) - (big ? 7 : 9), 4, 2.2, -0.6, 0, 7); c.fillStyle = '#6fa556'; c.fill();
+      c.beginPath(); c.arc(X(x), Y(z), 8, 0, 7); c.fillStyle = '#f2993f'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#4a4152'; c.stroke();
+      c.beginPath(); c.ellipse(X(x) + 4, Y(z) - 9, 4, 2.2, -0.6, 0, 7); c.fillStyle = '#6fa556'; c.fill();
       c.globalAlpha = 1;
     };
     for (const s of this.outside) {
       if (!s.quiet) { dot(s.x, s.z, this.#ripe(s)); continue; }
-      if (!big && Math.hypot(s.x - p.x, s.z - p.z) > 90) continue;
-      c.beginPath(); c.arc(X(s.x), Y(s.z), big ? 2.6 : 4, 0, 7); c.fillStyle = '#f2993f'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fffaf0'; c.stroke();
+      if (Math.hypot(s.x - p.x, s.z - p.z) > 90) continue;
+      c.beginPath(); c.arc(X(s.x), Y(s.z), 4, 0, 7); c.fillStyle = '#f2993f'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fffaf0'; c.stroke();
     }
     const served = (SERVED[this.map] ?? []).map((q) => q[1]);
     for (const d of this.rooms.doors) if (served.includes(d.room) || this.inside.some((s) => s.room === d.id || s.room === d.room)) dot(d.x, d.z);
