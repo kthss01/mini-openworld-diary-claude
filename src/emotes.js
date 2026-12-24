@@ -12,7 +12,7 @@ export const EMOTES = [
   { id: 'wow', name: '깜짝', text: '!', color: '#d65f4c', time: 1.8 },
   { id: 'dance', name: '춤', text: '♪ ♬', color: '#3f8a6a', time: 6 },
   { id: 'sleepy', name: '졸려', text: 'z z z', color: '#6d64a8', time: 4 },
-  { id: 'five', name: '하이파이브', text: '하이파이브?', color: '#b9771c', time: 6, hidden: true }, // 친구 옆에서 손을 들고 기다린다
+  { id: 'five', name: '하이파이브', text: '손!', color: '#b9771c', time: 6, hidden: true }, // 친구 옆에서 손을 들고 기다린다
   { id: 'clap', name: '짝', text: '짝!', color: '#b9771c', time: 1.1, hidden: true },
 ];
 
