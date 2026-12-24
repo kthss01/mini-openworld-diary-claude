@@ -38,8 +38,7 @@ const FLEET = [0, 4, 1, 6, 2, 7, 3, 4, 5, 0, 1, 6, 4, 2, 7, 3, 0, 5, 1, 4, 2, 6,
 
 // ── 차로 ───────────────────────────
 const wide = (r) => r.kind === 'big' || r.kind === 'mid';
-let net = ROADS.filter((r) => wide(r) && r.ends[0] && r.ends[1]);
-for (let n = -1; n !== net.length;) { n = net.length; net = net.filter((r) => r.ends.every((e) => net.filter((o) => o.ends.includes(e)).length > 1)); } // 막다른 길은 뺀다
+const net = ROADS.filter((r) => wide(r) && r.ends[0] && r.ends[1]);
 const line = (pts) => { const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, s, len: s.at(-1) }; };
 const lane = (r) => (r.kind === 'big' ? 4.75 : 2.3);
 const crossOf = (r, end) => PLAN.cross.find((c) => c.road === r && c.end === end);
@@ -55,7 +54,7 @@ function bend(a, b) {
   for (let i = 0; i <= 14; i++) { const t = i / 14, q = 1 - t, w = [q * q * q, 3 * q * q * t, 3 * q * t * t, t * t * t]; pts.push([ax * w[0] + (ax + ux * k) * w[1] + (bx - vx * k) * w[2] + bx * w[3], az * w[0] + (az + uz * k) * w[1] + (bz - vz * k) * w[2] + bz * w[3]]); }
   return { ...line(pts), turn: ux * vz - uz * vx, cars: [], to: b };
 }
-for (const e of EDGES) e.next = EDGES.filter((o) => o.from === e.to && o.road !== e.road).map((o) => bend(e, o));
+for (const e of EDGES) { const on = EDGES.filter((o) => o.from === e.to && o.road !== e.road); e.next = (on.length ? on : EDGES.filter((o) => o.from === e.to)).map((o) => bend(e, o)); } // 길이 끝나는 곳에서는 돌아 나온다
 function spot(e, s, out) {
   let i = Math.min(e.pts.length - 2, Math.floor((s / e.len) * (e.pts.length - 1)));
   while (i > 0 && e.s[i] > s) i--;

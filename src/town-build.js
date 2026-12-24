@@ -8,12 +8,12 @@ const ball = (d = 1) => new THREE.IcosahedronGeometry(1, d);
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 
 // ── 간판 ───────────────────────────
-// 그림 한 장(2048 x 3072)에 모두 그린다. 위쪽은 가로 간판 96칸(512 x 96), 아래쪽은 세로 간판 42칸(96 x 352).
-const COLS = 4, ROWS = 24, VC = 21, VTOP = ROWS * 96, H = 3072;
+// 그림 한 장(4096 x 4096)에 모두 그린다. 위쪽은 가로 간판 420칸(384 x 72), 아래쪽은 세로 간판 126칸(96 x 352).
+const COLS = 10, ROWS = 42, FW = 384, FH = 72, VC = 42, VR = 3, VTOP = ROWS * FH, W = 4096, H = 4096;
 export class Boards {
   constructor() {
     this.flat = []; this.tall = [];
-    this.cv = document.createElement('canvas'); this.cv.width = 2048; this.cv.height = H;
+    this.cv = document.createElement('canvas'); this.cv.width = W; this.cv.height = H;
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
     this.mat = new THREE.MeshBasicMaterial({ map: this.tex });
   }
@@ -29,13 +29,13 @@ export class Boards {
   }
   /** 앞면(z 방향)에 붙는 가로 간판. (x, y)는 가운데, w는 너비 */
   put(kit, frame, text, x, y, z, w, bg, fg = '#fffdf6') {
-    const i = this.#slot(this.flat, COLS * ROWS, text, bg, fg), h = w * 0.1875, u = (i % COLS) / COLS, v = 1 - (Math.floor(i / COLS) * 96) / H;
-    this.#quad(kit, frame, [x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z], [0, 0, 1], u, u + 1 / COLS, v - 96 / H, v);
+    const i = this.#slot(this.flat, COLS * ROWS, text, bg, fg), h = w * 0.1875, u = ((i % COLS) * FW) / W, v = 1 - (Math.floor(i / COLS) * FH) / H;
+    this.#quad(kit, frame, [x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z], [0, 0, 1], u, u + FW / W, v - FH / H, v);
   }
   /** 벽에서 튀어나온 세로 간판. 양옆에서 읽힌다. w는 튀어나온 폭 */
   hang(kit, frame, text, x, y, z, w, bg, fg = '#fffdf6') {
-    const i = this.#slot(this.tall, VC * 2, text, bg, fg), h = w * (352 / 96), u = ((i % VC) * 96) / 2048, v = 1 - (VTOP + Math.floor(i / VC) * 352) / H, t = 0.12;
-    const uv = [u, u + 96 / 2048, v - 352 / H, v];
+    const i = this.#slot(this.tall, VC * VR, text, bg, fg), h = w * (352 / 96), u = ((i % VC) * 96) / W, v = 1 - (VTOP + Math.floor(i / VC) * 352) / H, t = 0.12;
+    const uv = [u, u + 96 / W, v - 352 / H, v];
     this.#quad(kit, frame, [x + t, y - h / 2, z + w], [x + t, y - h / 2, z], [x + t, y + h / 2, z], [x + t, y + h / 2, z + w], [1, 0, 0], ...uv);
     this.#quad(kit, frame, [x - t, y - h / 2, z], [x - t, y - h / 2, z + w], [x - t, y + h / 2, z + w], [x - t, y + h / 2, z], [-1, 0, 0], ...uv);
     return h;
@@ -44,10 +44,10 @@ export class Boards {
     const g = this.cv.getContext('2d'), font = (n) => `700 ${n}px Gaegu, "Malgun Gothic", sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     this.flat.forEach((s, i) => {
-      const x = (i % COLS) * 512, y = Math.floor(i / COLS) * 96;
-      g.fillStyle = s.bg; g.fillRect(x, y, 512, 96);
-      g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x, y, 512, 14);
-      g.fillStyle = s.fg; g.font = font(70); g.fillText(s.text, x + 256, y + 53, 476);
+      const x = (i % COLS) * FW, y = Math.floor(i / COLS) * FH;
+      g.fillStyle = s.bg; g.fillRect(x, y, FW, FH);
+      g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x, y, FW, 10);
+      g.fillStyle = s.fg; g.font = font(53); g.fillText(s.text, x + FW / 2, y + 40, FW - 26);
     });
     this.tall.forEach((s, i) => {
       const x = (i % VC) * 96, y = VTOP + Math.floor(i / VC) * 352, ch = [...s.text.replaceAll(' ', '')], step = Math.min(82, 328 / ch.length);
@@ -68,6 +68,10 @@ const SIGN = ['#d65f4c', '#3f8a86', '#d99a2f', '#5570b5', '#5f9a55', '#b5587f', 
 let at = { FOOD: 0, SHOP: 0, UP: 0 };
 const take = (key, list) => list[at[key]++ % list.length];
 const signColor = (text) => SIGN[[...text].reduce((n, c) => n + c.charCodeAt(0), 0) % SIGN.length];
+
+/** 세로 간판에 쓸 짧은 이름: 무엇을 파는 집인지가 드러나는 뒷부분 */
+const WORD = ['칼국수', '콩나물국밥', '소머리국밥', '순대국밥', '부대찌개', '쭈꾸미', '주꾸미', '닭한마리', '닭국수', '닭갈비', '감자탕', '해장국', '홍어', '추어탕', '갈비찜', '숯불갈비', '왕만두', '손만두', '김밥', '냉면', '밀면', '족발', '보쌈', '짬뽕', '곱창', '파전', '분식', '국수', '국밥', '치킨', '피자', '토스트', '커피', '떡방앗간', '꽈배기', '삼겹살', '편의점', '은행', '약국', '빵집'];
+export const short = (name) => WORD.find((w) => name.includes(w)) ?? (name.replaceAll(' ', '').length > 6 ? name.split(' ').at(-1).slice(0, 5) : name);
 
 /** 들어갈 수 있는 문이 앞면에서 옆으로 비켜난 거리 */
 export const DOOR_U = 1.9;
@@ -153,9 +157,9 @@ export function raise(b, K, y0) {
     const big = b.kind === 'office', g = 3.5, f = big ? 3.1 : 2.9, h = g + (b.floors - 1) * f;
     skirt();
     body.prism(0, 0, w, d, 0.3, 0, h, b.wall, b.wall); body.prism(0, 0, w + 0.1, d + 0.1, 0.3, 0, 0.3, BASE);
-    const n = w > 11.5 ? 2 : 1, stair = 1.7, span = (w - 0.8 - stair) / n;
+    const n = Math.max(b.shops?.length > 1 && w > 9 ? 2 : 1, Math.min(b.shops?.length ?? 0, Math.floor(w / 5)), w > 11.5 ? 2 : 1, Math.floor(w / 9)), stair = 1.7, span = (w - 0.8 - stair) / n;
     for (let i = 0; i < n; i++) {
-      const [name] = r() < 0.4 ? take('FOOD', FOOD) : take('SHOP', SHOP), c = signColor(name), u0 = -w / 2 + 0.4 + i * span;
+      const [name] = b.shops ? b.shops[i % b.shops.length] : r() < 0.4 ? take('FOOD', FOOD) : take('SHOP', SHOP), c = signColor(name), u0 = -w / 2 + 0.4 + i * span;
       shopfront(u0 + 0.12, u0 + span - 0.12, c); sign(name, u0 + span / 2, 3.18, Math.min(span - 0.4, 4.6), c);
       if (r() < 0.4) awning(u0 + span / 2, 2.72, span - 0.5, 1, c);
     }
@@ -165,12 +169,12 @@ export function raise(b, K, y0) {
       const y = g + (i - 1) * f + 0.75;
       if (banded) { for (const s of [0, 1, 3]) { const len = (s % 2 ? d : w) - 0.9, m = Math.round(len / 1.7); body.pane(s, w, d, 0, y - 0.1, len + 0.1, 1.85, 0.04, '#8f9bb0'); for (let k = 0; k < m; k++) glass(0.55).pane(s, w, d, (k - (m - 1) / 2) * (len / m), y, len / m - 0.14, 1.65, 0.08, '#ffffff'); } } else { rowOf(0, y + (i < 3 ? 0.35 : 0), 1.7, 1.3, 2.3, 0.55); rowOf(1, y, 1.5, 1.35, 3, 0.45); rowOf(3, y, 1.5, 1.35, 3, 0.45); }
       rowOf(2, y, 1.2, 1.2, 3, 0.45);
-      if (i < (big ? 4 : b.floors) && r() < 0.72) { const [name] = take('UP', UP); sign(name, (r() - 0.5) * (w - 5), y - 0.42, Math.min(3.4, w * 0.36)); }
+      const up = b.ups?.[i - 1]; if (up || (i < (big ? 4 : b.floors) && r() < (b.shops ? 0.4 : 0.72))) { const name = up ?? take('UP', UP)[0]; sign(name, (r() - 0.5) * (w - 5), y - 0.42, Math.min(3.4, w * 0.36)); }
       if (r() < 0.3) cooler(1, (r() - 0.5) * (d - 3), y - 0.4);
     }
     // 세로로 달린 돌출 간판들
     let y = g + 1.9; const side = r() < 0.5 ? -1 : 1;
-    for (let i = 0; i < Math.min(b.floors - 1, big ? 3 : 2) && y + 1.6 < h; i++, y += 3.15) hang((r() < 0.45 ? take('FOOD', FOOD) : take('UP', UP))[1], side * (w / 2 - 0.5), y);
+    for (let i = 0; i < Math.min(b.floors - 1, big ? 3 : 2) && y + 1.6 < h; i++, y += 3.15) hang(b.shops?.[i] ? short(b.shops[i][0]) : (r() < 0.45 ? take('FOOD', FOOD) : take('UP', UP))[1], side * (w / 2 - 0.5), y);
     roof(h, b.wall, !big);
     if (big && b.floors > 9) { body.box(w * 0.2, h + 0.4, -d * 0.1, 0.16, 4.2, 0.16, '#8f93a8'); lit.box(w * 0.2, h + 4.6, -d * 0.1, 0.4, 0.4, 0.4, '#ffffff'); }
     return y0 + h + 0.9;
@@ -178,14 +182,14 @@ export function raise(b, K, y0) {
 
   // ── 식당: 유리문, 큰 간판, 가게 앞 물건
   if (b.kind === 'eatery') {
-    const g = 3.3, f = 2.8, h = g + (b.floors - 1) * f, [name, tall] = b.door ? [b.door.name, { gukbap: '국밥', gopchang: '곱창', bunsik: '떡볶이', chicken: '치킨', dabang: '다방', super: '슈퍼', store: '편의점' }[b.door.room]] : take('FOOD', FOOD), c = b.door ? b.color : signColor(name);
+    const g = 3.3, f = 2.8, h = g + (b.floors - 1) * f, [name, tall] = b.door ? [b.door.name, { gukbap: '국밥', gopchang: '곱창', bunsik: '떡볶이', chicken: '치킨', dabang: '다방', super: '슈퍼', store: '편의점', clothes: '옷가게', goods: '잡화' }[b.door.room]] : b.shops ? [b.shops[0][0], short(b.shops[0][0])] : take('FOOD', FOOD), c = b.door ? b.color : signColor(name);
     skirt();
     body.box(0, 0, 0, w, h, d, b.wall, b.wall); body.box(0, 0, 0, w + 0.1, 0.35, d + 0.1, BASE);
     if (b.door) { door(DOOR_U); shopfront(-w / 2 + 0.25, DOOR_U - 1.5, c); if (w / 2 > DOOR_U + 1.9) body.pane(0, w, d, (w / 2 + DOOR_U + 1.4) / 2, 0.35, w / 2 - DOOR_U - 1.6, 2.2, 0.05, '#ffffff'); } else shopfront(-w / 2 + 0.25, w / 2 - 0.25, c);
     body.box(0, 2.78, d / 2 + 0.14, w, 1.08, 0.28, c); K.boards.put(K.board, body, name, 0, 3.32, d / 2 + 0.3, Math.min(w - 0.5, 5.4), c);
     if (b.door || r() < 0.55) awning(b.door ? (-w / 2 + DOOR_U - 1.5) / 2 : 0, 2.74, b.door ? w / 2 + DOOR_U - 1.7 : w - 0.6, 1.15, c);
     if (h > 5) hang(tall, (r() < 0.5 ? -1 : 1) * (w / 2 - 0.4), 5.55, c, 0.72); else hang(tall, w / 2 - 0.35, 4.75, c, 0.55);
-    for (let i = 1; i < b.floors; i++) { const y = g + (i - 1) * f + 1; for (const s of [0, 1, 2, 3]) rowOf(s, y, 1.5, 1.15, 2.4, 0.5); if (r() < 0.5) cooler(0, (r() - 0.5) * (w - 3), y - 0.85); }
+    for (let i = 1; i < b.floors; i++) { const y = g + (i - 1) * f + 1; for (const s of [0, 1, 2, 3]) rowOf(s, y, 1.5, 1.15, 2.4, 0.5); if (b.ups?.[i - 1]) sign(b.ups[i - 1], 0, y - 0.45, Math.min(3.4, w * 0.5)); if (r() < 0.5) cooler(0, (r() - 0.5) * (w - 3), y - 0.85); }
     if (b.floors === 1 && r() < 0.5) { body.gable(w + 0.6, d + 0.8, h, 1.7, '#5f7f92', '#86a8b6', b.wall); return y0 + h + 1; }
     roof(h, b.wall, b.floors > 1);
     body.box(w * 0.42, 0.6, -d / 2 - 0.2, 0.5, h + 0.6, 0.4, '#b9bcc6', '#e6e8ea'); // 환기통
@@ -230,7 +234,7 @@ export function raise(b, K, y0) {
   for (let i = 0; i < b.floors; i++) { const y = 0.6 + i * f; for (const s of [0, 2]) rowOf(s, y + 0.8, 1.9, 1.5, 2.35, 0.35, (u) => s === 0 && Math.abs(u) < 2.4); for (const s of [1, 3]) rowOf(s, y + 0.8, 1.3, 1.4, 3, 0.35); body.box(0, y - 0.1, 0, w + 0.24, 0.2, d + 0.24, b.roof, b.roof, true); }
   body.box(0, 0, d / 2 + 0.5, 5.2, h + 1.4, 1, '#e59a78', '#f3c9a2'); body.box(0, 0, d / 2 + 2, 7, 0.25, 3, BASE, '#d8cbbb'); body.box(0, 3, d / 2 + 2, 7, 0.3, 3, b.roof, CREAM, true); for (const s of [-1, 1]) body.box(s * 3.1, 0, d / 2 + 3.2, 0.4, 3, 0.4, CREAM);
   lit.box(0, 0.25, d / 2 + 1.02, 3, 2.4, 0.04, '#ffffff'); body.add(paint(cyl(1.15, 1.15, 0.2, 28), GOLD, { p: [0, h - 0.6, d / 2 + 1.02], r: [Math.PI / 2, 0, 0] }), paint(cyl(0.98, 0.98, 0.24, 28), '#ffffff', { p: [0, h - 0.6, d / 2 + 1.03], r: [Math.PI / 2, 0, 0] }), paint(new THREE.BoxGeometry(0.09, 0.7, 0.05), '#40394a', { p: [0, h - 0.3, d / 2 + 1.18] }), paint(new THREE.BoxGeometry(0.5, 0.09, 0.05), '#40394a', { p: [0.22, h - 0.6, d / 2 + 1.18] }));
-  K.boards.put(K.board, body, '은행잎 초등학교', 0, 3.55, d / 2 + 3.54, 5, '#3f8a86'); body.box(0, 3.05, d / 2 + 3.4, 5.2, 1, 0.24, CREAM);
+  K.boards.put(K.board, body, '대광고등학교', 0, 3.55, d / 2 + 3.54, 5, '#3f8a86'); body.box(0, 3.05, d / 2 + 3.4, 5.2, 1, 0.24, CREAM);
   roof(h, b.wall, 0);
   return y0 + h + 1;
 }

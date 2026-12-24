@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { paint, merge, toon, paintMat, rng, clamp, fbm, noise2 } from './util.js';
 import { Scatter } from './nature.js';
 import { Kit } from './city-build.js';
-import { G, TOP, PATH_Y, RIM, DECK, NODES, ROADS, RIVERS, ZONES, HILL, PLAN, SIGNALS, AWNING, along, asphalt, riverLevel, roadEdge, isWild, lotFree, signal } from './town-plan.js';
+import { G, TOP, PATH_Y, RIM, DECK, NODES, ROADS, RIVERS, ZONES, PARK, HILL, PLAN, SIGNALS, AWNING, along, asphalt, riverLevel, roadEdge, isWild, lotFree, signal } from './town-plan.js';
 import { Boards, raise, hanok, giwa, treeGeo, TREE_KINDS, DOOR_U } from './town-build.js';
 
 // 신설동 골목의 바닥, 하천, 건물, 소품을 짓는다. 배치는 town-plan.js, 건물 모양은 town-build.js.
@@ -33,7 +33,7 @@ export class TownProps {
     this.boards = new Boards();
     this.cells = new Map();
     this.#ground(); this.#marks(); this.#rivers(); this.#bridges(); this.#buildings(); this.#stairs(); this.#lamps(); this.#poles(); this.#signals();
-    this.#stations(); this.#stops(); this.#carts(); this.#park(); this.#market(); this.#school(); this.#hanok(); this.#hill(); this.#yard(); this.#benches();
+    this.#stations(); this.#stops(); this.#carts(); this.#park(); this.#market(); this.#school(); this.#hanok(); this.#hill(); this.#yard(); this.#lots(); this.#benches();
     for (const s of this.cells.values()) {
       if (!s.body.empty) this.group.add(s.body.mesh(paintMat));
       if (!s.lit.empty) this.group.add(s.lit.mesh(this.glow, { cast: false, receive: false }));
@@ -306,7 +306,7 @@ export class TownProps {
       for (const q of [-2, 2]) k.box(q, 0, -0.55, 0.12, 2.5, 0.12, '#7b8499'); k.box(0, 2.5, -0.1, 4.6, 0.14, 1.6, '#5570b5', '#8fa7dc', true); k.box(0, 0.5, -0.58, 3.9, 1.7, 0.06, '#bfdfe4', '#dff2f2');
       k.box(-0.4, 0.42, -0.3, 2.6, 0.1, 0.5, WOOD, PALE, true); for (const q of [-1.5, 0.7]) k.box(q, 0, -0.3, 0.1, 0.42, 0.4, STEEL);
       k.box(1.55, 0.55, -0.5, 0.85, 1.55, 0.14, '#40394a'); lit.box(1.55, 0.7, -0.41, 0.7, 1.25, 0.02, '#ffffff');
-      this.boards.put(K.board, k, ['신설동 오거리', '식당가 앞', '한옥길 어귀', '안골목 앞', '빌라 골목'][i], 0, 2.72, 0.72, 2.6, '#5570b5'); k.box(0, 2.45, 0.62, 2.7, 0.54, 0.16, CREAM);
+      this.boards.put(K.board, k, ['신설동역 (왕산로)', '신설동역 (천호대로)', '종로 끝', '어린이공원 앞', '보문로'][i], 0, 2.72, 0.72, 2.6, '#5570b5'); k.box(0, 2.45, 0.62, 2.7, 0.54, 0.16, CREAM);
       this.platforms.push({ x: this.#to(s.x, s.z, s.yaw, -0.4, -0.3)[0], z: this.#to(s.x, s.z, s.yaw, -0.4, -0.3)[1], w: 2.6, d: 0.5, yaw: s.yaw, top: TOP + 0.52 });
       this.col.addBox(...this.#to(s.x, s.z, s.yaw, 0, -0.62), 4.1, 0.14, s.yaw, { top: TOP + 2.6 });
     });
@@ -349,21 +349,46 @@ export class TownProps {
     return y + 0.53;
   }
   #park() {
-    const y = this.#pavilion(25, 62), { body: k } = this.#at(25, 62, 0.2, y);
+    const [ax, az] = PARK.pavilion, y = this.#pavilion(ax, az), { body: k } = this.#at(ax, az, 0.2, y);
     // 장기판
     k.box(0, 0, 0, 1.1, 0.34, 1, '#a5795a', '#deb688'); for (let i = 0; i < 5; i++) { k.box(-0.4 + i * 0.2, 0.34, 0, 0.015, 0.006, 0.85, '#7a5b48'); k.box(0, 0.34, -0.36 + i * 0.18, 0.95, 0.006, 0.015, '#7a5b48'); }
     for (let i = 0; i < 11; i++) k.add(paint(cyl(0.065, 0.065, 0.05, 8), '#fbf1dc', { p: [-0.4 + ((i * 3) % 5) * 0.2, 0.37, -0.36 + (i % 5) * 0.18], top: i % 2 ? '#e0705d' : '#5b9aa0' }));
-    this.col.add(25, 62, 0.6, y + 0.4); SPOTS['town-janggi'] = new THREE.Vector3(25, y, 62);
+    this.col.add(ax, az, 0.6, y + 0.4); SPOTS['town-janggi'] = new THREE.Vector3(ax, y, az);
     // 놀이터: 미끄럼틀, 시소, 철봉, 모래밭
-    const px = 31, pz = 82, P = this.#at(px, pz).body;
+    const [px, pz] = PARK.slide, P = this.#at(px, pz).body;
     P.add(paint(cyl(7, 7, 0.05, 32), '#f0dcae', { p: [0, 0.03, 0] }), paint(new THREE.TorusGeometry(7, 0.18, 6, 40), '#c9705d', { p: [0, 0.08, 0], r: [Math.PI / 2, 0, 0] }));
     for (const [a, b] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) P.box(a - 1.6, 0, b, 0.14, 3.4, 0.14, '#5570b5'); P.box(-1.6, 1.6, 0, 1.9, 0.14, 1.9, '#f2c14e', '#fbe08a', true); P.hip(2.4, 2.4, 3.4, 1.1, '#d65f4c', '#f08a72');
     { const f = this.#at(px - 1.6 + 0.8 + 1.7, pz).body; f.quad([-1.8, 1.7, 0.55], [1.8, 0.15, 0.55], [1.8, 0.15, -0.55], [-1.8, 1.7, -0.55], [0.4, 0.9, 0], '#4f8f8a', '#7fb8ae'); for (const s of [-1, 1]) { f.quad(s > 0 ? [-1.8, 1.7, 0.6] : [1.8, 0.15, -0.6], s > 0 ? [1.8, 0.15, 0.6] : [-1.8, 1.7, -0.6], s > 0 ? [1.8, 0.45, 0.6] : [-1.8, 2, -0.6], s > 0 ? [-1.8, 2, 0.6] : [1.8, 0.45, -0.6], [0, 0, s], '#d65f4c'); f.quad(s < 0 ? [-1.8, 1.7, -0.54] : [1.8, 0.15, 0.54], s < 0 ? [1.8, 0.15, -0.54] : [-1.8, 1.7, 0.54], s < 0 ? [1.8, 0.45, -0.54] : [-1.8, 2, 0.54], s < 0 ? [-1.8, 2, -0.54] : [1.8, 0.45, 0.54], [0, 0, -s], '#d65f4c'); } }
     this.col.addBox(px - 0.2, pz, 4.4, 1.9, 0, { top: G + 1.5 });
     { const f = this.#at(px + 1, pz + 4.2, 0.4).body; f.box(0, 0, 0, 0.3, 0.55, 0.3, '#7b8499'); f.quad([-2, 0.85, 0.18], [2, 0.35, 0.18], [2, 0.35, -0.18], [-2, 0.85, -0.18], [0.1, 1, 0], '#f2c14e'); f.quad([-2, 0.75, -0.18], [2, 0.25, -0.18], [2, 0.25, 0.18], [-2, 0.75, 0.18], [0, -1, 0], '#d99a2f'); for (const s of [-1.6, 1.6]) f.box(s, s < 0 ? 0.8 : 0.4, 0, 0.05, 0.35, 0.3, '#d65f4c'); this.col.add(px + 1, pz + 4.2, 0.5, G + 0.8); }
     { const f = this.#at(px - 1, pz - 4.6, 0.2).body; [[-2.4, 1.3], [-0.8, 1.6], [0.8, 1.9]].forEach(([u, h]) => { f.box(u, 0, 0, 0.1, h, 0.1, '#5570b5'); f.box(u + 1.6, 0, 0, 0.1, h, 0.1, '#5570b5'); f.box(u + 0.8, h - 0.08, 0, 1.6, 0.08, 0.08, CREAM, CREAM, true); }); for (const u of [-2.4, -0.8, 0.8, 2.4]) this.col.add(...this.#to(px - 1, pz - 4.6, 0.2, u, 0), 0.14, G + 2); }
-    // 운동 기구와 낮은 울타리
-    for (let z = 36; z < 97; z += 2.2) if (Math.abs(z - 66) > 3.4) { const f = this.#at(42, z).body; f.box(0, 0, 0, 0.5, 0.5, 2.1, '#5f9a55', '#9acb6e'); this.col.addBox(42, z, 0.5, 2.2, 0, { top: G + 0.45 }); }
+    // 낮은 울타리: 네 변의 가운데는 비워 둔다
+    const Z = ZONES.park;
+    for (const s of [-1, 1]) {
+      for (let v = -Z.d / 2 + 1; v < Z.d / 2; v += 2.2) if (Math.abs(v) > 4 && Math.abs(Math.abs(v) - 24) > 2.5) this.#hedge(Z.x + s * Z.w / 2, Z.z + v, 0);
+      for (let v = -Z.w / 2 + 1; v < Z.w / 2; v += 2.2) if (Math.abs(v) > 3.4) this.#hedge(Z.x + v, Z.z + s * Z.d / 2, Math.PI / 2);
+    }
+    // 작은 축구장: 붉은 바닥, 흰 줄, 골대
+    const [fx, fz, fw, fd] = PARK.pitch, F = this.#at(fx, fz, 0).body, L = '#fffaf0', y0 = 0.05;
+    F.box(0, -0.12, 0, fw + 1.4, 0.16, fd + 1.4, '#c9826a', '#d98f6d'); F.box(0, -0.1, 0, fw, 0.16, fd, '#8fb98a', '#9cc795', true);
+    for (const s of [-1, 1]) { F.box(0, y0, s * (fd / 2 - 0.1), fw, 0.02, 0.14, L); F.box(s * (fw / 2 - 0.1), y0, 0, 0.14, 0.02, fd, L); F.box(0, y0, s * (fd / 2 - 3), 7, 0.02, 0.12, L); for (const q of [-1, 1]) F.box(q * 3.5, y0, s * (fd / 2 - 1.5), 0.12, 0.02, 3, L); }
+    F.box(0, y0, 0, fw, 0.02, 0.12, L); for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.2832; F.box(Math.cos(a) * 2.4, y0, Math.sin(a) * 2.4, 0.34, 0.02, 0.34, L); }
+    for (const s of [-1, 1]) {
+      for (const q of [-1.7, 1.7]) { F.box(q, 0, s * (fd / 2 - 0.1), 0.13, 2, 0.13, L); F.box(q, 0, s * (fd / 2 + 0.85), 0.07, 1.5, 0.07, STEEL); this.col.add(fx + q, fz + s * (fd / 2 - 0.1), 0.14, G + 2); }
+      F.box(0, 1.92, s * (fd / 2 - 0.1), 3.5, 0.13, 0.13, L, L, true); for (let i = -4; i <= 4; i++) F.box(i * 0.4, 0, s * (fd / 2 + 0.85), 0.03, 1.5, 0.03, '#cfd6dc'); for (let i = 0; i < 4; i++) F.box(0, 0.3 + i * 0.38, s * (fd / 2 + 0.85), 3.4, 0.03, 0.03, '#cfd6dc');
+    }
+  }
+  #hedge(x, z, yaw) { this.#at(x, z, yaw).body.box(0, 0, 0, 0.5, 0.5, 2.1, '#5f9a55', '#9acb6e'); this.col.addBox(x, z, 0.5, 2.2, yaw, { top: G + 0.45 }); }
+  /** 주차장: 바닥, 칸을 나누는 흰 줄, 파란 표지 */
+  #lots() {
+    for (const [q, rows, name] of [[ZONES.lotA, 6, '타도 되는 차'], [ZONES.lotB, 6, '누구나 자동차']]) {
+      const K = this.#at(q.x, q.z, 0), k = K.body, n = rows - 1;
+      k.box(0, -0.12, 0, q.w - 1, 0.17, q.d - 1, '#a7a2b3', '#b7b1c0');
+      for (let i = 0; i <= n; i++) k.box(-(q.w - 2) / 2 + (i * (q.w - 2)) / n, 0.05, 1.4, 0.14, 0.02, q.d - 6, '#fbf6ea');
+      const [sx, sz] = [-(q.w / 2) + 0.7, -(q.d / 2) + 0.9];
+      k.box(sx, 0, sz, 0.14, 3, 0.14, STEEL); k.box(sx, 2.3, sz, 1.1, 1.1, 0.12, '#4f74ad', '#6f94cd'); this.boards.put(K.board, k, name, sx + 1.7, 2.1, sz + 0.1, 2.4, '#4f74ad'); k.box(sx + 1.7, 1.8, sz, 2.5, 0.56, 0.1, CREAM);
+      this.boards.put(K.board, k, 'P', sx, 2.86, sz + 0.08, 1, '#4f74ad'); this.col.add(q.x + sx, q.z + sz, 0.2);
+    }
   }
 
   // ── 풍물시장 ───────────────────────────

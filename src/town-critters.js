@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { paint, toon, rng, damp, dampAngle, clamp, smoothstep } from './util.js';
 import { Bubble } from './emotes.js';
-import { G, TOP, PLAN, RIVERS, ZONES, along, asphalt, road, riverLevel, lotFree } from './town-plan.js';
+import { G, TOP, PLAN, RIVERS, ZONES, PARK, along, asphalt, road, riverLevel, lotFree } from './town-plan.js';
 import { SPOTS } from './town.js';
 import { Traffic } from './town-cars.js';
 import { person, solidOf, WALKERS, KEEPERS, SELLERS } from './town-people.js';
@@ -70,7 +70,7 @@ export class TownCritters {
       const [what, arg] = at.split(':'), p = () => join(name, kind, wear, lines, call);
       if (what === 'door') { const b = PLAN.buildings.find((o) => o.door?.id === arg); if (b) { const cs = Math.cos(b.yaw), sn = Math.sin(b.yaw), u = 3.75, v = b.d / 2 + 0.75; stand(p(), b.x + u * cs + v * sn, b.z - u * sn + v * cs, b.yaw - 0.35); } }
       else if (what === 'cart') { const c = PLAN.carts.find((o) => o.kind === arg), v = arg === 'bungeo' ? -1.05 : -1; stand(p(), c.x + Math.sin(c.yaw) * v, c.z + Math.cos(c.yaw) * v, c.yaw, TOP); }
-      else if (what === 'janggi') { const v = Number(arg) * 1.15, y = SPOTS['town-janggi'].y; stand(p(), 25 + Math.sin(0.2) * v, 62 + Math.cos(0.2) * v, 0.2 + (v > 0 ? Math.PI : 0), y - 0.16); this.people.at(-1).sit = true; }
+      else if (what === 'janggi') { const v = Number(arg) * 1.15, y = SPOTS['town-janggi'].y; stand(p(), PARK.pavilion[0] + Math.sin(0.2) * v, PARK.pavilion[1] + Math.cos(0.2) * v, 0.2 + (v > 0 ? Math.PI : 0), y - 0.16); this.people.at(-1).sit = true; }
       else if (what === 'stop') { const s = PLAN.stops[Number(arg)], u = 1; stand(p(), s.x + u * Math.cos(s.yaw) + 0.35 * Math.sin(s.yaw), s.z - u * Math.sin(s.yaw) + 0.35 * Math.cos(s.yaw), s.yaw, TOP); }
       else if (what === 'hanok') { const { x, z } = ZONES.hanok; stand(p(), x + 3.4, z - 1.5, 0, this.T.heightAt(x, z) + 0.72); this.people.at(-1).sit = true; }
       else { const [x, z, yaw] = arg.split(',').map(Number); stand(p(), x, z, yaw); }
@@ -80,17 +80,17 @@ export class TownCritters {
     SPOTS.yard.forEach(([x, z, yaw], i) => { const [name, a, w, lines, call] = SELLERS[goods[(i * 3 + 1) % 8]]; stand(join(name, a, w, lines, call), x - Math.sin(yaw) * 2.1, z - Math.cos(yaw) * 2.1, yaw); });
 
     // ── 고양이 ──
-    const poles = PLAN.poles.flat().filter((p) => Math.hypot(p.x + 81, p.z - 43) < 42).sort((a, b) => a.x - b.x);
+    const poles = PLAN.poles.flat().filter((p) => Math.hypot(p.x + 137, p.z - 66) < 34).sort((a, b) => a.x - b.x);
     this.cats = [
-      { m: add(cat('#e8a765', '#f6cf9a', '#fff8ea', '#c9824a', '#d65f4c')), stops: poles.length > 1 ? poles.map((p) => [p.x + Math.sin(p.yaw) * -0.7, p.z + Math.cos(p.yaw) * -0.7]) : [[-70, 48], [-90, 52]] },
-      { m: add(cat('#4f4a58', '#7b7488', '#fff8ea', null, '#7cc2ac')), stops: [[33, 50], [36, 58], [30, 56], [20, 54], [17, 62]] },
-      { m: add(cat('#f3ead9', '#ffffff', '#ffffff', '#c9a98c', '#5570b5')), stops: [[-79, -79], [-88, -82], [-82, -84.5], [-76, -83]] },
+      { m: add(cat('#e8a765', '#f6cf9a', '#fff8ea', '#c9824a', '#d65f4c')), stops: poles.length > 1 ? poles.map((p) => [p.x + Math.sin(p.yaw) * -0.7, p.z + Math.cos(p.yaw) * -0.7]) : [[-137, 76], [-130, 78]] },
+      { m: add(cat('#4f4a58', '#7b7488', '#fff8ea', null, '#7cc2ac')), stops: [[2, 74], [5, 80], [-6, 78], [-7, 72], [3, 71]] },
+      { m: add(cat('#f3ead9', '#ffffff', '#ffffff', '#c9a98c', '#5570b5')), stops: [[5, 9], [-4, 6], [2, 3.5], [8, 5]].map(([u, v]) => [ZONES.hanok.x + u, ZONES.hanok.z + v]) },
     ].map((c) => { c.m.position.set(c.stops[0][0], G, c.stops[0][1]); c.m.scale.setScalar(1.12); return { ...c, at: 0, dir: 1, wait: 1, yaw: 0, o: 0 }; });
 
     // ── 새 ──
     const sparrow = () => bird('#a5795a', '#c99a6b', '#fbf1dc', { size: 0.72, tail: 0.1, head: '#8a5240', beak: '#5a4a50' }), pigeon = (i) => bird(['#9aa5b8', '#b3a9b8', '#d9d3cc'][i % 3], ['#c3ccd8', '#d3cad6', '#f3efe8'][i % 3], ['#8a86ae', '#a9c2b8', '#efe8df'][i % 3], { beak: '#f5b27a' });
     const bun = PLAN.buildings.find((b) => b.door?.id === 'town-bunsik'), bx = bun ? bun.x + Math.sin(bun.yaw) * (bun.d / 2 + 2.6) : 52, bz = bun ? bun.z + Math.cos(bun.yaw) * (bun.d / 2 + 2.6) : 41;
-    this.flock = [[sparrow, 7, bx, bz, 2], [pigeon, 8, 27, 73, 4.2], [sparrow, 6, -80, -83.5, 2.4], [pigeon, 5, 189, -18, 5]].flatMap(([make, n, x, z, R]) => Array.from({ length: n }, (_, i) => { const b = { m: add(make(i)), x, z, R, yaw: r() * 6, wait: r() * 3, o: r() * 9, fly: 0, go: 0 }; this.#perch(b, b.m.position); return b; }));
+    this.flock = [[sparrow, 7, bx, bz, 2], [pigeon, 8, -2, 75, 3.6], [sparrow, 6, ZONES.hanok.x + 4, ZONES.hanok.z + 4.5, 2.4], [pigeon, 5, ZONES.school.x, ZONES.school.z + 14, 5]].flatMap(([make, n, x, z, R]) => Array.from({ length: n }, (_, i) => { const b = { m: add(make(i)), x, z, R, yaw: r() * 6, wait: r() * 3, o: r() * 9, fly: 0, go: 0 }; this.#perch(b, b.m.position); return b; }));
     const hz = ZONES.hanok, wire = SPOTS.poles.reduce((a, b) => (Math.hypot(b[0] - hz.x, b[2] - hz.z) < Math.hypot(a[0] - hz.x, a[2] - hz.z) ? b : a));
     this.magpies = [0, 1].map((i) => { const m = add(bird('#40394a', '#5f6a90', '#fffaf0', { size: 1.25, tail: 0.3, beak: '#40394a' })); m.position.set(wire[0] + (i ? 0.55 : -0.1), wire[1] - (i ? 0.02 : 0), wire[2] + (i ? 0.2 : 0)); return { m, yaw: i ? 2.4 : 0.6, o: i * 3 }; });
     const [sb] = RIVERS, hp = along(sb, sb.len * 0.7, 1.9);
