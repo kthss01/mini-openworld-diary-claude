@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { paint, merge, paintMat, clamp, damp, lerp } from './util.js';
+import { climbIn, roll, nudge, pose, chase, brakeLamp, engineOn, engineRun, engineOff } from './drive.js';
+import { DriveGuide } from './drive-guide.js';
 
 // 타고 다니는 자동차. 네 가지 모두 이 게임을 위해 새로 디자인했다. 앞은 +z.
 export const CAR_KINDS = ['통통이', '달팽이차', '당근 트럭', '구름차'];
@@ -78,7 +80,7 @@ export function carMesh(kind = 0) {
 
 /** 서 있는 자동차들과 운전. 타는 동안 state.pos와 state.yaw가 곧 자동차의 위치와 방향이다. */
 export class Cars {
-  constructor({ spots, terrain, props, colliders, state, input, cam, sound, hero }) {
+  constructor({ spots, terrain, props, colliders, state, input, cam, sound, hero, toast }) {
     Object.assign(this, { T: terrain, props, col: colliders, state, input, cam, sound, hero });
     this.group = new THREE.Group();
     this.now = null; this.v = 0; this.steer = 0; this.pitch = 0; this.roll = 0; this.stopping = false; this.shake = 0;
@@ -100,6 +102,8 @@ export class Cars {
     const beam = new THREE.PlaneGeometry(3.4, 8.5).rotateX(-Math.PI / 2);
     this.beamMat = new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12 });
     this.beams = [-1, 1].map((s) => { const m = new THREE.Mesh(beam, this.beamMat); m.position.set(s * 0.75, 0.22, 5.4); m.renderOrder = 1; return m; });
+    this.beams.push(this.stopLamp = brakeLamp());
+    this.guide = new DriveGuide(this, toast);
   }
 
   floor(x, z, y) { return Math.max(this.T.heightAt(x, z), this.props.floorAt(x, z, y)); }
@@ -144,6 +148,7 @@ export class Cars {
     s.pos.set(car.x, car.y, car.z); s.pos.yV = 0; s.vel.set(0, 0, 0);
     Object.assign(s, { ride: car.kind + 1, yaw: car.yaw, yawV: 0, lift: 0, grounded: true, swim: false, glide: false, sit: false, speed: 0, buffer: 0 });
     this.wasWant = this.cam.want; this.cam.want = Math.max(this.cam.want, 9.5);
+    climbIn(this);
     car.mesh.add(...this.beams);
     this.sound.jump();
     this.#jumpLabel('빵빵');
@@ -209,19 +214,15 @@ export class Cars {
   drive(dt) {
     const s = this.state, p = s.pos, ax = this.input.axis(), touch = Math.hypot(this.input.stick.x, this.input.stick.y) > 0.1;
     s.sit = false;
-    if (this.input.hit('Space')) this.#horn();
+    if (this.input.hit('Space')) { this.#horn(); this.honk = 1.5; } // honk: 스스로 달리는 차가 듣고 비켜 준다
     // 조이스틱은 옆으로 밀어도 천천히 나아가며 돈다
     let go = touch && ax.y > -0.35 ? Math.max(ax.y, Math.abs(ax.x) * 0.55) : ax.y;
     if (this.stopping) go = 0;
-    const top = this.input.run ? 14.5 : 9.5;
-    if (go > 0.05) this.v = this.v < 0 ? this.v + 18 * dt : this.v < top * go ? Math.min(this.v + (this.input.run ? 8.5 : 6.5) * dt, top * go) : damp(this.v, top * go, 1.8, dt);
-    else if (go < -0.05) this.v = this.v > 0 ? this.v - 17 * dt : Math.max(this.v - 5 * dt, 4.6 * go);
-    else { this.v = damp(this.v, 0, this.stopping ? 5 : 1.1, dt); if (Math.abs(this.v) < 0.12) this.v = 0; }
-    this.steer = damp(this.steer, ax.x, Math.abs(ax.x) > 0.1 ? 6 : 9, dt);
-    const fast = Math.abs(this.v), oldX = p.x, oldZ = p.z, oldYaw = s.yaw;
-    s.yaw -= this.steer * Math.sign(this.v) * clamp(fast / 3.5, 0, 1) * lerp(1.95, 1.15, clamp(fast / 14, 0, 1)) * dt;
+    const oldX = p.x, oldZ = p.z, oldYaw = s.yaw;
+    roll(this, go, dt);
+    nudge(this, dt);
+    const fast = Math.abs(this.v);
     let fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
-    p.x += fx * this.v * dt; p.z += fz * this.v * dt;
 
     // 앞뒤 두 개의 원으로 부딪힘을 본다. 비스듬히 닿으면 밀려나며 미끄러지고 차 머리가 벽을 따라 돈다.
     for (const k of [0.8, -0.8]) {
@@ -230,6 +231,7 @@ export class Cars {
       const dx = q.x - a, dz = q.z - b, d = Math.hypot(dx, dz);
       if (d < 1e-5) continue;
       p.x += dx; p.z += dz;
+      this.touch = 0.25;
       s.yaw += clamp((fz * dx - fx * dz) * Math.sign(k) * 0.5, -0.03, 0.03);
       const into = ((fx * dx + fz * dz) / d) * Math.sign(this.v);
       if (into < 0) { const lost = into * into; if (lost * fast > 3) { this.sound.puff(180, 0.18, 0.25); this.shake = 1; } this.v *= 1 - lost; }
@@ -256,31 +258,26 @@ export class Cars {
   /** 화면에 그릴 자리. 타고 있으면 주인공도 자리에 앉힌다. */
   update(dt, night) {
     this.beamMat.opacity = night * 0.75;
+    this.guide.update(dt);
     const car = this.now, s = this.state;
     if (!car) return;
     const { wheels, steer, body } = car.mesh.userData;
     car.mesh.position.copy(s.view);
     this.shake = damp(this.shake, 0, 7, dt);
-    const hum = s.speed > 0.3 ? Math.sin(performance.now() * 0.03) * 0.006 : Math.sin(performance.now() * 0.045) * 0.004;
     car.mesh.rotation.set(this.pitch, s.viewYaw, this.roll);
-    body.position.y = hum - this.shake * 0.05;
-    body.rotation.z = this.steer * clamp(this.v / 14, -1, 1) * 0.05;
+    pose(this, body, dt);
+    chase(this, dt);
     for (const m of wheels) m.rotation.x += (this.v * dt) / WHEEL;
     for (const h of steer) h.rotation.y = -this.steer * 0.45;
     car.mesh.updateMatrixWorld();
     this.hero.root.position.set(...SEAT).applyMatrix4(car.mesh.matrixWorld);
     this.hero.root.quaternion.copy(car.mesh.quaternion);
-    if (this.eng) { const c = this.sound.ctx, v = s.speed; this.eng.o.frequency.setTargetAtTime(46 + v * 6.5, c.currentTime, 0.08); this.eng.g.gain.setTargetAtTime(s.paused ? 0 : 0.035 + v * 0.0035, c.currentTime, 0.1); }
+    if (this.eng) engineRun(this.eng, this.sound, s.speed, s.paused);
   }
 
   #engine(on) {
-    const c = this.sound.ctx;
-    if (this.eng) { const { o, g } = this.eng; g.gain.setTargetAtTime(0, c.currentTime, 0.08); o.stop(c.currentTime + 0.5); this.eng = null; }
-    if (!on || !c) return;
-    const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
-    o.type = 'triangle'; o.frequency.value = 46; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0;
-    o.connect(f).connect(g).connect(this.sound.out); o.start();
-    this.eng = { o, g };
+    if (this.eng) engineOff(this.eng, this.sound);
+    this.eng = on ? engineOn(this.sound, this.now.kind) : null;
   }
   /** 휴대폰의 점프 버튼은 타는 동안 경적이 된다 */
   #jumpLabel(label) { document.getElementById('btn-jump').textContent = label; }
