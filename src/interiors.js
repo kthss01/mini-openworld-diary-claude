@@ -53,8 +53,14 @@ export class Interiors {
     this.sound.puff(420, 0.22, 0.14); this.sound.tone(392, { dur: 0.25, vol: 0.06, type: 'triangle', to: 294 });
     this.#blink(() => {
       this.warp(null);
-      this.#stand(d.x, this.ground(d.x, d.z), d.z, d.yaw + Math.PI, d.yaw + 1.2, 0.22); // 카메라가 건물에 박히지 않게 비스듬히
+      this.#stand(d.x, this.ground(d.x, d.z), d.z, d.yaw + Math.PI, this.outlook(d), 0.22);
     });
+  }
+  /** 문을 나설 때 카메라가 설 쪽. 벽이나 간판에 박히지 않게 가장 트인 쪽을 고른다. */
+  outlook(d) {
+    let best = d.yaw + 1.2, far = 0;
+    for (const a of [1.7, -1.7, 2.2, -2.2, 1.3, -1.3, Math.PI]) { const n = this.open?.(d, d.yaw + a) ?? 0; if (n > far + 0.6) { far = n; best = d.yaw + a; } }
+    return best;
   }
   /** 침대에서 자기. 밤이면 아침까지, 낮이면 밤까지. */
   sleep() {

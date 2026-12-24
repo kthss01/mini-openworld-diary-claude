@@ -807,6 +807,14 @@ async function boot() {
     return a > b || a < 0 ? Infinity : a;
   }
   /** 카메라가 땅이나 큰 건물에 막히지 않고 뒤로 갈 수 있는 거리 */
+  /** 문 앞 (d.x, d.z)에서 yaw 쪽으로 카메라가 물러날 수 있는 거리. 조금 비켜난 곳까지 본다. */
+  rooms.open = (d, yaw) => {
+    const was = cam.at.clone();
+    cam.at.set(d.x, rooms.ground(d.x, d.z) + 1.25, d.z);
+    const n = Math.min(...[-0.2, 0, 0.2].map((k) => clearance(8, Math.sin(yaw + k), Math.cos(yaw + k), Math.cos(0.22), Math.sin(0.22))));
+    cam.at.copy(was);
+    return n;
+  };
   function clearance(max, sy, cy, cp, sp) {
     if (rooms.room) return max; // 방 안에서는 rooms.frame이 맡는다
     const at = cam.at, steps = 26;
