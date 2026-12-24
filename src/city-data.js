@@ -68,6 +68,9 @@ export const SUBJECTS = [
     note: '불 켜진 창을 이어 보니 주전자 모양이 되었다. 창문 하나가 꺼져서 지금은 뚜껑이 없다.' },
 ];
 
+/** 게임 방 건물 */
+export const GAMES_AT = { x: 50, z: -46, yaw: -0.6 };
+
 /** 세워 둔 자동차: [종류, x, z, 방향] */
 export const CAR_SPOTS = [
   [0, 22, -3.5, -Math.PI / 2], [1, 46, 3.5, Math.PI / 2], [2, -6.5, 40, Math.PI], [3, -46, 133.5, Math.PI / 2],

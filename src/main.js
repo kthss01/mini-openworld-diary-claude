@@ -20,6 +20,7 @@ import { Builder, takeBlockPictures, loadBlocks, saveBlocks } from './build.js';
 import { EMOTES, Bubble } from './emotes.js';
 import { Chat } from './chat.js';
 import { Journal, loadSave, writeSave, clearSave, POS } from './journal.js';
+import { Games } from './games/index.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
@@ -102,7 +103,7 @@ async function boot() {
   const journal = new Journal(save.entries ?? {}, {
     onToggle: (open) => { state.paused = open; input.reset(); if (open) sound.page(); },
   });
-  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries });
+  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: games.inside ? games.savePos() : rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries });
   const complete = () => journal.count === SUBJECTS.length;
   hero.setCrown(journal.crowned);
   // 자동차는 쌓아 둔 블록에도 막힌다
@@ -170,6 +171,13 @@ async function boot() {
       mctx.fillStyle = done ? '#fffaf0' : '#4a4152';
       mctx.font = '700 17px Gaegu, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
       mctx.fillText(done ? '✓' : t.when === 'night' ? '☾' : '?', x, y + 1);
+    }
+    for (const h of games.houses) { // 게임 방
+      const x = X(h.x), y = Y(h.z), w = bigMap ? 13 : 17;
+      mctx.beginPath(); mctx.roundRect(x - w, y - w * 0.62, w * 2, w * 1.24, w * 0.6);
+      mctx.fillStyle = '#7cc2ac'; mctx.fill(); mctx.lineWidth = 3; mctx.strokeStyle = '#4a4152'; mctx.stroke();
+      mctx.fillStyle = '#4a4152'; mctx.fillRect(x - w * 0.75, y - w * 0.09, w * 0.56, w * 0.18); mctx.fillRect(x - w * 0.56, y - w * 0.28, w * 0.18, w * 0.56);
+      mctx.fillStyle = '#d65f4c'; mctx.beginPath(); mctx.arc(x + w * 0.5, y, w * 0.2, 0, 7); mctx.fill();
     }
     mctx.fillStyle = '#a5683f';
     for (const b of blocks.all()) {
@@ -312,10 +320,11 @@ async function boot() {
   }
   const nearFriend = () => walkers.here.find((f) => Math.hypot(f.group.position.x - state.pos.x, f.group.position.z - state.pos.z) < 2.4 && Math.abs(f.group.position.y - state.pos.y) < 1.2);
   /** 자동차에 타고 있으면 자동차, 아니면 문이나 방 안의 물건, 서 있는 자동차 순서. 할 일이 없으면 null */
-  const ask = () => (state.ride ? cars.ask() : rooms.action?.label ?? cars?.ask() ?? null);
+  const ask = () => (state.ride ? cars.ask() : games.action?.label ?? rooms.action?.label ?? cars?.ask() ?? null);
   /** E 키: ask()의 일, 새 관찰거리, 옆에 있는 친구 순서 */
   const greets = () => state.friend && !(state.subject && !journal.has(state.subject.id));
   function act() {
+    if (!state.ride && games.action) return games.action.run();
     if (state.ride ? cars.use() : rooms.use() || cars?.use()) return;
     if (!greets()) return observe();
     const p = state.friend.group.position;
@@ -356,7 +365,7 @@ async function boot() {
     onSend(t) { party?.chat(t); bubble.say(t); chat.line({ name: '나', color: '#4f74ad' }, t); },
     onOpen() { input.reset(); openTray(false); },
   });
-  const bus = { game: null, left: null }; // 게임 방이 받을 함수: game(보낸 사람 id, 값), left(나간 사람 id)
+  const bus = { game: (id, d) => games.receive(id, d), left: () => games.sweep() }; // 게임 방이 받을 함수: game(보낸 사람 id, 값), left(나간 사람 id)
   const HOST = 'nubi-room-v1'; // 내가 만든 방. 새로고침해도 내 섬으로 다시 열린다.
   const hostOf = () => { try { return localStorage.getItem(HOST); } catch { return null; } };
   let party = null, joining = null, waitTimer = 0;
@@ -384,6 +393,8 @@ async function boot() {
     if (!s) return;
     cars?.leave(true);
     builder.toggle(false);
+    rooms.warp(null);
+    if (games.visit(s)) { friends.close(); resume(); return; }
     rooms.warp(rooms.roomOf(s));
     state.pos.set(s.x + Math.sin(s.yaw) * 1.5, s.y + 0.5, s.z + Math.cos(s.yaw) * 1.5);
     rooms.resolve(state.pos, 0.36) || colliders.resolve(state.pos, 0.36);
@@ -508,6 +519,16 @@ async function boot() {
     $('start').textContent = code ? '함께 산책하기' : journal.count ? '이어서 산책하기' : '산책 나가기';
   };
   $('alone').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); drawInvite(); $('start').click(); });
+
+  // ── 게임 방 ───────────────────────────
+  const games = new Games({
+    scene, camera, hero, state, cam, input, sound, sky, walkers, above, coarse, toast, portraits, calm: matchMedia('(prefers-reduced-motion: reduce)'),
+    party: () => party, rank: () => sync.rank, where: city ? '반 박자 광장에' : '언덕 위의 집 남쪽에', openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); },
+  });
+  {
+    const { door } = games.addHouse({ ...(city?.GAMES_AT ?? { x: 0, z: 25, yaw: -2.2 }), ground: (x, z) => terrain.heightAt(x, z), colliders });
+    props.doors.push({ id: 'games', name: '게임 방', x: door.x, z: door.z, yaw: door.yaw + Math.PI, room: 'games' }); // 문 앞에 블록을 놓지 못하게
+  }
 
   // ── 캐릭터 고르기 ───────────────────────────
   const pickers = [$('cast'), $('cast-play')];
@@ -764,13 +785,24 @@ async function boot() {
   function step(dt) {
     time += dt;
     const go = !state.paused;
+    const social = () => {
+      for (let i = 0; i < 6; i++) if (input.hit(`Digit${i + 1}`)) emote(i);
+      if (input.hit('Enter')) chat.open();
+      if (input.hit('KeyT')) openTray();
+    };
+    if (games.update(dt, time, !go)) { // 게임 방 안에서는 이동, 카메라, 화면 글을 게임 방이 맡는다
+      if (go) social();
+      bubble.update(dt, 2.3, camera.position.distanceTo(state.view), calm.matches);
+      renderer.shadowMap.needsUpdate = !lite || frame++ % 2 === 0;
+      renderer.render(scene, camera);
+      input.endFrame();
+      return;
+    }
     if (state.playing && go) {
       if (state.ride && builder.on) builder.toggle(false);
       if (input.hit('KeyB')) builder.toggle();
       builder.update(time);
-      for (let i = 0; i < 6; i++) if (input.hit(`Digit${i + 1}`)) emote(i);
-      if (input.hit('Enter')) chat.open();
-      if (input.hit('KeyT')) openTray();
+      social();
       if (input.hit('KeyE')) act();
       highFive();
       if (input.hit('KeyJ') || input.hit('Tab')) journal.open();
@@ -865,7 +897,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, games, get party() { return party; } };
 }
 
 boot().catch((e) => {

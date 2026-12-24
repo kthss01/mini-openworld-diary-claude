@@ -1,0 +1,125 @@
+/* 게임 방: 창, 초대, 경기 중 화면 */
+#g-veil { position: fixed; inset: 0; z-index: 2; background: #38313f; opacity: 0; pointer-events: none; }
+.in-games #minimap, .in-games #btn-build, .in-games #btn-journal, .in-games #btn-sit { display: none; }
+.in-match .tools, .in-match .tag, .in-match .pad, .in-match #prompt, .in-match #help { display: none; }
+.in-match .acts { top: calc(max(16px, env(safe-area-inset-top)) + 54px); bottom: auto; flex-direction: row; }
+.in-match #emotes { top: calc(max(16px, env(safe-area-inset-top)) + 110px); bottom: auto; }
+.in-match #view { cursor: default; }
+.in-match #toast { top: 128px; }
+.in-match #chat-log { bottom: 84px; }
+.in-match #chat-form { bottom: 32px; }
+
+#g-invite { position: absolute; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); min-height: 44px; padding: 8px 20px; font-weight: 700; color: var(--paper); background: var(--coral); border-radius: 12px; box-shadow: 0 3px 0 #a34233; }
+
+#g-menu { margin: auto; padding: 0; border: 0; background: none; color: inherit; width: min(600px, 94vw); max-width: none; }
+#g-menu::backdrop { background: #2b334d73; }
+#g-menu .sheet { max-height: 94dvh; overflow-y: auto; }
+#g-menu p { font-size: 19px; }
+#g-menu .sheet > * + * { margin-top: 16px; }
+.g-close { flex: none; min-height: 44px; padding: 4px 18px; font-weight: 700; color: var(--paper); background: #7b7183; border-radius: 10px; }
+.g-choice { border: 0; padding: 0; min-width: 0; display: flex; gap: 8px; }
+.g-choice legend { padding: 0; margin-bottom: 6px; font-size: 20px; font-weight: 700; }
+.g-choice label { position: relative; flex: 1 1 0; min-height: 48px; padding: 8px 6px; text-align: center; background: var(--paper); border-radius: 12px; cursor: pointer; box-shadow: 0 3px 0 #40394a26; }
+.g-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.g-choice strong { display: block; font-size: 20px; line-height: 1.3; }
+.g-choice small { display: block; font-size: 16px; line-height: 1.2; color: #6b6173; }
+.g-choice label:has(:checked) { background: var(--blue); color: var(--paper); }
+.g-choice label:has(:checked) small { color: #e4edfa; }
+.g-choice label:has(:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+.g-keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; padding: 12px 16px; background: #fffaf080; border-radius: 12px; }
+.g-keys dt { font-weight: 700; color: var(--blue); }
+.g-go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.g-go button { min-height: 48px; padding: 6px 22px; font-size: 20px; font-weight: 700; background: var(--paper); border-radius: 12px; box-shadow: 0 3px 0 #40394a26; }
+.g-go .g-yes { color: var(--paper); background: var(--coral); box-shadow: 0 3px 0 #a34233; }
+.g-go button:disabled { opacity: .5; cursor: default; }
+.g-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.g-team { padding: 12px 14px; background: var(--paper); border-radius: 12px; border-top: 7px solid var(--c); min-width: 0; }
+.g-team h3 { font-size: 20px; line-height: 1.2; color: var(--d); }
+.g-team li { list-style: none; font-size: 19px; margin-top: 4px; }
+.g-team ul { padding: 0; min-height: 64px; }
+.g-team .cpu { color: #6b6173; }
+/* 공통 등수표 */
+.g-ranks { padding: 0; list-style: none; display: grid; gap: 8px; }
+.g-ranks li { display: grid; grid-template-columns: 74px 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 16px 6px 12px; background: var(--paper); border-radius: 14px; animation: g-in .32s calc(var(--i) * .09s) both ease-out; }
+.g-ranks b { font-size: 21px; text-align: center; color: var(--soft); white-space: nowrap; }
+.g-ranks img { width: 52px; height: 52px; border-radius: 50%; }
+.g-ranks strong { font-size: 21px; margin-right: 7px; }
+.g-ranks em { padding: 1px 9px; font-style: normal; font-size: 16px; font-weight: 700; color: var(--paper); background: var(--blue); border-radius: 9px; }
+.g-ranks small { font-size: 16px; color: #6b6173; }
+.g-ranks span { font-size: 19px; text-align: right; font-variant-numeric: tabular-nums; }
+.g-ranks .first { padding-block: 10px; background: #ffe7a3; box-shadow: 0 3px 0 #d9a83a; }
+.g-ranks .first b { font-size: 25px; color: #96600c; }
+.g-ranks .first img { width: 68px; height: 68px; border: 4px solid var(--paper); }
+.g-ranks .first strong { font-size: 26px; }
+.g-ranks .first { grid-template-columns: 74px 68px minmax(0, 1fr) auto; }
+.g-ranks .first:has(~ .first) b, .g-ranks .first ~ .first b { font-size: 21px; }
+@keyframes g-in { from { opacity: 0; transform: translateY(10px); } }
+.g-solo { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.g-solo li { padding: 6px 16px; font-size: 19px; background: var(--paper); border-radius: 12px; }
+.g-solo .cpu { color: #6b6173; }
+
+#g-hud { position: absolute; inset: 0; pointer-events: none; }
+.g-score { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; background: var(--paper); border-radius: 14px; overflow: hidden; box-shadow: 0 3px 0 #40394a26; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g-score b { padding: 4px 14px; font-size: 32px; line-height: 1.2; }
+.g-side { padding: 0 12px; align-self: stretch; display: grid; place-items: center; color: #fff; background: var(--us); }
+.g-side:last-child { background: var(--them); }
+.g-time { min-width: 62px; text-align: center; font-size: 22px; color: var(--soft); }
+.g-time.hurry { color: #c23f2c; }
+.g-big, .g-sub { position: absolute; left: 0; right: 0; text-align: center; color: var(--paper); font-weight: 700; text-shadow: 0 3px 0 #40394a66, 0 0 14px #40394a88; }
+.g-big { top: 24%; font-size: clamp(44px, 10vmin, 92px); line-height: 1; }
+.g-sub { top: calc(24% + clamp(50px, 11vmin, 102px)); font-size: 24px; }
+.g-feed { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); padding: 0; list-style: none; display: grid; gap: 5px; justify-items: start; }
+.g-feed li { padding: 3px 12px; background: #fffaf0e6; border-radius: 9px; }
+#g-pause { position: fixed; z-index: 6; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); min-height: 44px; padding: 6px 18px; font-weight: 700; background: var(--paper); border-radius: 12px; box-shadow: 0 3px 0 #40394a26; }
+.g-cross, .g-hearts, .g-tank { display: none; }
+[data-game="fps"] .g-cross { display: block; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px #40394a80, inset 0 0 0 1.5px #40394a80; }
+.g-cross::after { content: ''; position: absolute; inset: 7.5px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1px #40394a80; }
+.g-cross.hit { animation: g-hit .28s; }
+@keyframes g-hit { 0% { transform: scale(1.7); border-color: #ffd54a; } }
+[data-game="fps"] .g-hearts { position: absolute; left: 50%; bottom: max(44px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; }
+.g-hearts i { width: 24px; height: 24px; border-radius: 50% 50% 50% 8px; rotate: 135deg; background: var(--us); border: 3px solid var(--paper); box-shadow: 0 2px 0 #40394a40; }
+.g-hearts i.off { background: #40394a66; }
+[data-game="fps"] .g-tank, .g-gauge { display: block; position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); width: 190px; height: 14px; margin-left: -95px; border-radius: 8px; background: #40394a99; border: 3px solid var(--paper); overflow: hidden; }
+.g-tank i, .g-gauge i { display: block; height: 100%; background: var(--us); transform-origin: 0 0; }
+.g-gauge { bottom: 14vh; opacity: 0; }
+.g-gauge.on { opacity: 1; }
+.g-gauge i { background: linear-gradient(90deg, #ffd54a, #e0705d); }
+.g-hurt { position: absolute; inset: 0; opacity: 0; overflow: hidden; box-shadow: inset 0 0 120px 30px var(--paint); transition: opacity .25s; }
+.g-hurt i { position: absolute; border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%; opacity: .8; }
+.g-click { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding-top: 26vh; color: var(--paper); text-shadow: 0 2px 10px #40394a; background: #38313f40; }
+.g-click strong { font-size: 32px; }
+.g-pad { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; }
+.g-act { width: 74px; height: 74px; border-radius: 50%; background: #fffaf0e0; font-weight: 700; box-shadow: 0 3px 0 #40394a26; touch-action: none; }
+.g-act.g-main { width: 98px; height: 98px; font-size: 22px; color: var(--paper); background: var(--coral); }
+.g-act:active { transform: translateY(2px); }
+
+@media (pointer: coarse) {
+  /* 달리기와 점프는 원래 단추를 게임 단추 위에 올려 쓴다 */
+  .in-match .pad { display: flex; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 112px); }
+  .in-soccer #btn-jump, .in-fps #btn-run { display: none; }
+  .in-soccer .pad #btn-run, .in-fps .pad #btn-jump { width: 74px; height: 74px; font-size: 18px; }
+  .in-match .acts { flex-direction: column; top: calc(max(16px, env(safe-area-inset-top)) + 54px); bottom: auto; }
+  .in-match #emotes { top: 78px; bottom: auto; right: 92px; }
+  .in-match #chat-log { bottom: auto; top: 136px; max-height: 90px; }
+  .in-match #chat-form { bottom: auto; top: 84px; }
+  .g-feed { top: 66px; }
+}
+@media (max-width: 760px) {
+  #g-invite { top: auto; bottom: 240px; white-space: nowrap; }
+  .g-choice strong { font-size: 18px; }
+  .g-choice small { font-size: 15px; }
+  .g-score { left: max(10px, env(safe-area-inset-left)); transform: none; }
+  .g-score b { padding: 4px 9px; font-size: 26px; }
+  .g-side { padding: 0 8px; }
+  .g-time { min-width: 48px; }
+  #g-pause { right: 10px; padding: 6px 12px; }
+}
+@media (max-height: 480px) {
+  .g-big { top: 18%; }
+  .g-sub { top: 34%; }
+  #g-menu .sheet { padding: 14px 16px 0; }
+  #g-menu .sheet > * + * { margin-top: 10px; }
+  #g-menu .sheet header { margin-bottom: 0; }
+  #g-menu .g-go { position: sticky; bottom: 0; padding: 8px 0 12px; background: #f3e9d6; } /* 시작 단추는 늘 보이게 */
+}
+@media (prefers-reduced-motion: reduce) { .g-cross.hit, .g-ranks li { animation: none; } }
