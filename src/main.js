@@ -369,7 +369,7 @@ async function boot() {
   const bus = { game: (id, d) => games.receive(id, d), left: () => games.sweep() }; // 게임 방이 받을 함수: game(보낸 사람 id, 값), left(나간 사람 id)
   const HOST = 'nubi-room-v1'; // 내가 만든 방. 새로고침해도 내 섬으로 다시 열린다.
   const hostOf = () => { try { return localStorage.getItem(HOST); } catch { return null; } };
-  let party = null, joining = null, waitTimer = 0, calm0 = 0; // calm0: 이때까지는 들어온 사람을 하나하나 알리지 않는다
+  let party = null, joining = null, waitTimer = 0, calm0 = 0, apart = 0; // apart: 이때까지는 먼저 온 사람과 겹치면 비켜 선다, calm0: 이때까지는 들어온 사람을 하나하나 알리지 않는다
   const partySay = (t) => { $('party-status').textContent = t; };
   function drawParty() {
     const on = !!(party || joining);
@@ -387,6 +387,23 @@ async function boot() {
     }));
     if (chat.enabled !== walkers.count > 0) chat.enable(walkers.count > 0);
     if (walkers.count) partySay(`${walkers.count + 1}명이 함께 걷고 있어요.`);
+  }
+  /** 모두 같은 자리에서 시작하므로, 막 들어온 사람은 먼저 온 사람과 겹치지 않게 옆에 선다 */
+  function standApart() {
+    const now = performance.now();
+    if (now > apart) return;
+    if (apart === Infinity) apart = now + 2500;
+    if (state.room || state.ride || !state.playing) return;
+    const near = (p) => Math.min(9, ...[...walkers.list.values()].map((f) => { const l = f.buf.at(-1); return l && Math.abs(l.y - p.y) < 2 ? Math.hypot(l.x - p.x, l.z - p.z) : 9; }));
+    if (near(state.pos) > 1) return;
+    const from = state.pos.clone(), y = floorAt(), turn = Math.random() * 6.283;
+    for (let i = 0; i < 24; i++) {
+      const a = turn + i * 2.4, d = 1.6 + i * 0.12;
+      state.pos.set(from.x + Math.sin(a) * d, from.y, from.z + Math.cos(a) * d);
+      colliders.resolve(state.pos, 0.36);
+      if (near(state.pos) > 1.2 && Math.abs(floorAt() - y) < 0.4) { state.view.copy(state.pos); prev.p.copy(state.pos); return; }
+    }
+    state.pos.copy(from);
   }
   /** 친구 옆으로 순간 이동. 살짝 위에서 내려앉는다. */
   function visit(f) {
@@ -441,7 +458,7 @@ async function boot() {
     history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}${MAP_TAG}`);
     $('party-link').value = net.roomLink(code) + MAP_TAG;
     partySay(served ? '방에 들어가는 중이에요…' : invited ? '친구를 찾는 중이에요…' : '링크를 보내고 친구를 기다려요.');
-    calm0 = Infinity;
+    calm0 = Infinity; apart = invited ? Infinity : 0;
     drawParty();
     const live = () => joining === mine || party?.owner === mine;
     try {
@@ -453,6 +470,7 @@ async function boot() {
           about({ name, hidden, n }) {
             if (!live()) return;
             calm0 = served ? performance.now() + 2500 : 0;
+            if (served && !n) apart = 0;
             if (!served) return;
             $('party-room').hidden = false; $('party-name').textContent = name; $('party-code').textContent = code.toUpperCase();
             if (!n) partySay(hidden ? '아직 혼자예요. 친구에게 방 코드를 알려 주세요.' : '아직 혼자예요. 친구는 방 목록에서 이 방을 고르면 돼요.');
@@ -471,7 +489,7 @@ async function boot() {
             }
             if (isNew && performance.now() > calm0) { sound.jump(); toast(`${walkers.list.get(id).name}, 들판에 도착!`, '친구 창에서 바로 곁으로 갈 수 있어요.'); }
           },
-          state: (id, s) => { if (live()) walkers.state(id, s); },
+          state: (id, s) => { if (live()) { walkers.state(id, s); standApart(); } },
           emote(id, i) { if (live() && walkers.emote(id, i)) sound.emote(i); },
           chat(id, t) { const f = live() && walkers.say(id, t); if (f) { chat.line(f, t); sound.chat(); } },
           edit(id, { put, b }) {
