@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, merge, paint, paintMat, wrapAngle } from '../util.js';
-import { BASE, Confetti, Ground, TEAMS, ball as blob, cube, cyl, fits, r2, walk } from './kit.js';
-import { cloudRing } from './soccer.js';
-import { BIT, END, Match, PLAY, READY } from './match.js';
+import { cloudRing, Confetti, Ground, TEAMS, ball as blob, cube, cyl, fits, r2, walk } from './kit.js';
+import { BIT, END, Match, PLAY, READY, makeGame } from './match.js';
 
 // 물감 퐁퐁: 1인칭 물감 총싸움. 네 번 물들면 3초 쉬었다가 자기 편 자리에서 다시 나온다.
 const HX = 20, HZ = 14, EYE = 1.32, HP = 4, OUT = 3, SAFE = 1.6;
@@ -17,7 +16,7 @@ const HALF = [ // 한쪽 절반. 반대쪽은 반 바퀴 돌려 똑같이 놓는
 ];
 const BOXES = [{ x: 0, z: 0, w: 2.6, d: 2.6, h: 2.5 }, ...HALF, ...HALF.map((b) => ({ ...b, x: -b.x, z: -b.z }))];
 
-export function buildArena() {
+function buildArena() {
   const g = new THREE.Group(), parts = [], trim = [], ground = new Ground(HX, HZ, BOXES);
   parts.push(cube(HX * 2 + 1, 0.4, HZ * 2 + 1, '#efe3cf', 0, -0.2, 0, '#fbf3e4'), cube(HX * 2 + 3, 1.6, HZ * 2 + 3, '#b9a7d0', 0, -1.25, 0, '#d9cbe8'));
   for (let i = -4; i <= 4; i++) parts.push(cube(0.05, 0.01, HZ * 2, '#e2d3ba', i * 4, 0.006, 0));
@@ -86,7 +85,7 @@ const splatGeo = merge([[0, 0, 0.5], [0.42, 0.2, 0.2], [-0.32, 0.36, 0.17], [-0.
 const MAX = 90, SPLATS = 320;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _z = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), Z = new THREE.Vector3(0, 0, 1);
 
-export class Paint extends Match {
+class Paint extends Match {
   constructor(ctx, stage, info) {
     super(ctx, stage, info);
     this.grid = stage.grid;
@@ -103,14 +102,15 @@ export class Paint extends Match {
     ctx.scene.add(this.hold);
     this.yaw = 0; this.pitch = 0; this.kick = 0; this.bob = 0; this.hurt = 0; this.wait = 0; this.idle = 9; this.tank = TANK; this.fov = 0; this.downFor = 0;
     for (const s of this.slots) { s.hp = HP; s.out = 0; s.safe = 0; s.heal = 0; s.past = []; s.gap = 0; s.tank = TANK; s.tag = 0; }
-    ctx.hero.root.visible = false; ctx.above.visible = false;
+    ctx.hero.root.visible = false; if (ctx.above) ctx.above.visible = false;
     if (this.host) for (const s of this.slots) this.#spawn(s);
     else { const d = this.team ? -1 : 1; Object.assign(this.me.body, { x: -d * (HX - 1.6), yaw: (d * Math.PI) / 2 }); this.me.life = -1; this.placed(); }
     this.turned(READY);
   }
   dispose() {
     this.hold.removeFromParent();
-    this.ctx.hero.root.visible = this.ctx.above.visible = true;
+    this.ctx.hero.root.visible = true;
+    if (this.ctx.above) this.ctx.above.visible = true;
     super.dispose();
     this.beads.material.dispose(); this.splats.material.dispose();
   }
@@ -148,8 +148,8 @@ export class Paint extends Match {
     return P[i];
   }
   action(s, d) {
-    if (d[0] !== 'f' || d.length !== 9 || !fits(d.slice(2), SHOT) || s.out > 0 || s.gap > 0.06) return;
-    const [, , t, x, y, z, dx, dy, dz] = d, l = Math.hypot(dx, dy, dz), b = s.body;
+    if (d[0] !== 'f' || d.length !== 8 || !fits(d.slice(1), SHOT) || s.out > 0 || s.gap > 0.06) return;
+    const [, t, x, y, z, dx, dy, dz] = d, l = Math.hypot(dx, dy, dz), b = s.body;
     if (l < 0.9 || Math.hypot(x - b.x, z - b.z) > 2.2) return;
     s.gap = Math.max(0, s.gap) + GAP * 0.92;
     const lag = clamp(performance.now() - t, 0, REWIND);
@@ -187,7 +187,7 @@ export class Paint extends Match {
     o.hp--; o.heal = 0;
     if (o.hp > 0) { this.emit('h', o.i, by.i); if (!o.n && o.brain.seen === undefined) o.brain.look = by; return; }
     o.out = OUT; o.bits |= BIT.out;
-    this.score[by.team]++;
+    this.score[by.team]++; by.pts++;
     this.emit('o', o.i, by.i);
   }
 
@@ -361,6 +361,7 @@ export class Paint extends Match {
     if (h.held) { h.held.rotation.x = -s.body.pitch; h.held.position.z = 0.52 - s.puff * 1.2; h.held.visible = !(s.bits & BIT.out); }
     h.head.rotation.x -= s.body.pitch * 0.6;
   }
+  record(s) { return `${s.pts}번 물들임`; }
   show(dt) {
     const { camera, ui, calm } = this.ctx, p = this.me.body, out = (this.me.bits & BIT.out) !== 0, [ox, oz] = this.site;
     this.shots.forEach((q, i) => {
@@ -377,7 +378,7 @@ export class Paint extends Match {
     this.bob += dt * p.speed * (p.grounded ? 1.7 : 0);
     const move = calm.matches ? 0 : clamp(p.speed / MOVE, 0, 1), tall = innerWidth < innerHeight;
     this.level2 = damp(this.level2 ?? p.y, p.y, 18, dt);
-    const [fx, fy, fz] = this.#aimDir(), y = BASE + this.level2 + EYE + Math.abs(Math.sin(this.bob)) * 0.035 * move + this.up * 1.7;
+    const [fx, fy, fz] = this.#aimDir(), y = this.base + this.level2 + EYE + Math.abs(Math.sin(this.bob)) * 0.035 * move + this.up * 1.7;
     camera.position.set(ox + p.x - fx * this.up * 2.2, y, oz + p.z - fz * this.up * 2.2);
     camera.position.x = clamp(camera.position.x, ox - HX + 0.3, ox + HX - 0.3); camera.position.z = clamp(camera.position.z, oz - HZ + 0.3, oz + HZ - 0.3);
     camera.lookAt(camera.position.x + fx, y + fy - this.up * 0.55, camera.position.z + fz);
@@ -402,3 +403,11 @@ export class Paint extends Match {
     else ui.say(this.phase === PLAY && this.go ? '시작!' : '');
   }
 }
+
+let arena = null;
+export default {
+  id: 'fps', name: '물감 퐁퐁', line: '물감 총으로 상대편을 물들여요. 네 번 맞으면 3초 쉬고 다시 나와요. 2분 동안 많이 물들인 편이 이겨요.', maxPlayers: 4, teams: true, hour: 9,
+  keys: [['마우스', '조준'], ['왼쪽 버튼', '물감 쏘기'], ['WASD', '움직이기'], ['Space', '점프'], ['Esc', '잠깐 멈추기']],
+  touch: [['왼쪽 밀기', '움직이기'], ['오른쪽 밀기', '조준'], ['발사 꾹', '쏘면서 밀면 조준도 돼요'], ['점프', '낮은 상자에 올라가기']],
+  create: (ctx) => makeGame(Paint, 'fps', () => (arena ??= buildArena()), ctx),
+};

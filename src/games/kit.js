@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { clamp, damp, lerp, wrapAngle, paint, toon } from '../util.js';
+import { clamp, damp, lerp, merge, wrapAngle, paint, toon } from '../util.js';
 
 // 두 게임과 로비가 함께 쓰는 것: 자리, 걷기와 부딪힘, 받은 값 검사, 위치 이어 그리기, 색종이.
 export const BASE = 150; // 게임 방과 경기장은 섬에서 보이지 않는 이 높이에 있다
-export const SITES = { games: [-260, -260], soccer: [260, -260], fps: [-260, 260] };
+export const SITES = { games: [-260, -260], arena: [260, -260] }; // 로비, 경기장(한 번에 한 게임만 쓴다)
 export const TEAMS = [{ color: '#e0705d', dark: '#a8402f', name: '산호' }, { color: '#4f86c6', dark: '#2f5f98', name: '하늘' }];
 export const BODY = 0.36, GRAVITY = 23, JUMP = 8.6;
 
@@ -181,4 +181,14 @@ export function textMap(text, { w = 512, h = 128, bg = null, color = '#40394a', 
 }
 export function sign(text, w, h, opts) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textMap(text, { w: 512, h: Math.round((512 * h) / w), ...opts }), transparent: true }));
+}
+
+/** 경기장 둘레의 뭉게구름 */
+export function cloudRing(rx, rz) {
+  const parts = [];
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2, k = 1 + (i % 3) * 0.13, x = Math.cos(a) * rx * k, z = Math.sin(a) * rz * k, s = 3.4 + ((i * 7) % 5) * 0.6;
+    parts.push(paint(ball(2), '#dfe9f3', { top: '#ffffff', p: [x, -3.6, z], s: [s * 1.5, s * 0.8, s * 1.2] }), paint(ball(2), '#e6eef6', { top: '#ffffff', p: [x + s, -2.9, z + 1], s: [s * 0.9, s * 0.62, s * 0.8] }));
+  }
+  return new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true }));
 }

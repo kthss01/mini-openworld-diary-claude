@@ -351,7 +351,7 @@ async function boot() {
     onSend(t) { party?.chat(t); bubble.say(t); chat.line({ name: '나', color: '#4f74ad' }, t); },
     onOpen() { input.reset(); openTray(false); },
   });
-  const bus = { game: (id, d) => games.receive(id, d), left: null }; // 게임 방이 받을 함수: game(보낸 사람 id, 값), left(나간 사람 id)
+  const bus = { game: (id, d) => games.receive(id, d), left: () => games.sweep() }; // 게임 방이 받을 함수: game(보낸 사람 id, 값), left(나간 사람 id)
   const HOST = 'nubi-room-v1'; // 내가 만든 방. 새로고침해도 내 섬으로 다시 열린다.
   const hostOf = () => { try { return localStorage.getItem(HOST); } catch { return null; } };
   let party = null, joining = null, waitTimer = 0;
@@ -502,7 +502,7 @@ async function boot() {
 
   // ── 게임 방 ───────────────────────────
   const games = new Games({
-    scene, camera, canvas, hero, state, cam, input, sound, sky, walkers, above, coarse, toast, calm: matchMedia('(prefers-reduced-motion: reduce)'),
+    scene, camera, hero, state, cam, input, sound, sky, walkers, above, coarse, toast, portraits, calm: matchMedia('(prefers-reduced-motion: reduce)'),
     party: () => party, rank: () => sync.rank, openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); },
   });
   games.addHouse({ x: 0, z: 25, yaw: -2.2, ground: (x, z) => terrain.heightAt(x, z), colliders });

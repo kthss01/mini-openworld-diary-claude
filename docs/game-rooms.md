@@ -50,8 +50,8 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 심판이 보내는 경기 상태 | 한 사람에게 초당 약 21번, 축구 평균 약 200바이트, 최대 229바이트 |
-| 나머지가 보내는 내 위치 | 초당 약 20번, 평균 약 42바이트 |
+| 심판이 보내는 경기 상태 | 한 사람에게 초당 약 21번, 물감 최대 261바이트, 축구 평균 약 200바이트(공통 규격으로 바꾸기 전 값. 지금은 10바이트쯤 더 큼) |
+| 나머지가 보내는 내 위치 | 초당 약 21번, 최대 48바이트 |
 | 물감 한 발 | 최대 61바이트 |
 | 심판이 아닌 사람이 공을 차고 결과를 받기까지 | 26~33ms (화면 간격 포함) |
 | 경기에 없는 친구가 받는 게임 메시지 | 초당 1개, 약 27바이트 |
@@ -97,16 +97,39 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `src/games/index.js` | 드나들기, 로비, 친구 모으기, 시작과 끝, 받은 값 검사 |
-| `src/games/match.js` | 두 게임의 공통 뼈대: 심판, 주고받기, 캐릭터 |
+| `src/games/index.js` | **게임 목록**, 드나들기, 친구 모으기, 한 판의 시작과 등수, 로비 메시지 검사 |
+| `src/games/match.js` | 축구와 물감의 공통 뼈대: 심판, 주고받기, 캐릭터. `makeGame`이 아래 규격으로 감쌈 |
 | `src/games/soccer.js` | 구름 축구 |
 | `src/games/paint.js` | 물감 퐁퐁 |
 | `src/games/house.js` | 건물과 로비 |
-| `src/games/ui.js`, `css/games.css` | 창, 점수판, 휴대폰 단추 |
+| `src/games/ui.js`, `css/games.css` | 로비의 창, 공통 등수표, 멈춤 단추 |
+| `src/games/hud.js` | 축구와 물감의 점수판, 마우스 조준, 휴대폰 단추 |
 | `src/games/kit.js` | 충돌, 걷기, 값 검사 같은 공용 도구 |
 
 - 다른 배경에 세우려면 `games.addHouse({ x, z, yaw, ground, colliders })`를 부릅니다. 배경을 바꿀 때는 `games.clearHouses()`로 치웁니다.
-- 경기장은 같은 장면의 `y = 150`에 있습니다. `state.room`은 로비에서 `'games'`, 경기 중에는 `'games:fps'`나 `'games:soccer'`, 밖에서는 `null`입니다.
+- 경기장은 같은 장면의 `y = 150`에 있습니다. 한 번에 한 게임만 (260, 150, -260)을 씁니다. `state.room`은 로비에서 `'games'`, 게임 중에는 `'games:게임id'`, 밖에서는 `null`입니다.
+
+## 게임을 더하는 방법
+
+`src/games/`에 파일을 두고 `index.js`의 `LIST`에 한 줄을 더하면 로비에 문이 생깁니다. 파일은 골랐을 때만 불러옵니다.
+
+```js
+['maze', '함정 미로 탈출', () => import('./maze.js')],
+```
+
+파일은 `export default { id, name, line, maxPlayers, create(ctx) }`를 내보냅니다.
+
+- `create(ctx)`는 `{ group, start({ players, level, seed, referee }), update(dt), receive(fromId, data), left(id), stop() }`을 돌려줍니다.
+- `players`는 `[{ id, name, look, bot, team }]`, `level`은 0(쉬움)~2(어려움), `referee`는 심판의 id입니다.
+- `ctx`는 `{ scene, camera, input, sound, state, hero, origin, me, send(data, toId = null), finish(ranking) }`입니다.
+- `ranking`은 `[{ id, name, look, bot, place, detail }]`입니다. 로비가 등수 화면을 띄우고, `stop()`은 다시 하거나 나갈 때 로비가 부릅니다. 그때까지 `update()`는 계속 불립니다.
+- 사람의 id는 함께 걷기 인사 때 나눈 번호(`sync.rank`)를 글자로 바꾼 값이라 모두에게 같습니다. 컴퓨터는 `bot0`부터입니다.
+- `send`한 값은 로비가 `['m', 판 번호, 값]`으로 감싸 같은 판의 사람에게만 보냅니다. 지난 판이나 구경하는 사람의 메시지는 로비가 거르고, 값의 형태와 범위는 게임이 검사합니다.
+- 혼자 할 때 멈추면 `update()`를 부르지 않습니다. 함께 할 때는 계속 부릅니다.
+
+없어도 되는 것: `teams: true`(둘씩 편을 가름), `hour`(하늘의 시각), `keys`·`touch`(조작 안내), 돌려주는 `resume()`(멈춤이 끝났을 때).
+
+문 속 그림은 `house.js`의 `ART`에 있고, 없으면 별을 그립니다. 미로와 돌 피하기 그림은 이미 있습니다.
 
 ## 출처
 

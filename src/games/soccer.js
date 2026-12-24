@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp, merge, paint, paintMat, smoothstep } from '../util.js';
-import { BASE, Confetti, Ground, TEAMS, Track, ball as blob, cube, cyl, fits, isInt, r2, walk } from './kit.js';
+import { cloudRing, Confetti, Ground, TEAMS, Track, ball as blob, cube, cyl, fits, isInt, r2, walk } from './kit.js';
 import { footballGeo } from './house.js';
-import { BREAK, END, Match, PLAY, READY } from './match.js';
+import { BREAK, END, Match, PLAY, READY, makeGame } from './match.js';
 
 // 구름 축구: 2대2. 편 0은 +x, 편 1은 -x 골대를 노린다.
 const HX = 17, HZ = 10.5, MOUTH = 2.5, BAR = 2.35, DEEP = 1.7, R = 0.32;
@@ -13,7 +13,7 @@ const WORLD = [[-22, 22], [0, 12], [-14, 14], [-1, 7]], KICK = [[0, 1], [0, 1], 
 const dirOf = (team) => (team ? -1 : 1);
 
 /** 구름 위의 작은 경기장 */
-export function buildPitch() {
+function buildPitch() {
   const g = new THREE.Group(), parts = [], wall = [];
   for (let i = 0; i < 10; i++) parts.push(cube((HX * 2 + 0.02) / 10, 0.3, HZ * 2 + 0.6, i % 2 ? '#8fcb72' : '#7fbd66', -HX + (i + 0.5) * (HX / 5), -0.15, 0));
   for (const s of [-1, 1]) parts.push(cube(DEEP + 0.4, 0.3, MOUTH * 2 + 0.6, '#7fbd66', s * (HX + DEEP / 2 + 0.2), -0.15, 0));
@@ -41,15 +41,7 @@ export function buildPitch() {
   g.add(field, boards, cloudRing(27, 21));
   return { group: g, ground: new Ground(HX, HZ) };
 }
-/** 경기장 둘레의 뭉게구름 */
-export function cloudRing(rx, rz) {
-  const parts = [];
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2, k = 1 + (i % 3) * 0.13, x = Math.cos(a) * rx * k, z = Math.sin(a) * rz * k, s = 3.4 + ((i * 7) % 5) * 0.6;
-    parts.push(paint(blob(2), '#dfe9f3', { top: '#ffffff', p: [x, -3.6, z], s: [s * 1.5, s * 0.8, s * 1.2] }), paint(blob(2), '#e6eef6', { top: '#ffffff', p: [x + s, -2.9, z + 1], s: [s * 0.9, s * 0.62, s * 0.8] }));
-  }
-  return new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true }));
-}
+
 let net;
 function netMap() {
   if (net) return net;
@@ -61,7 +53,7 @@ function netMap() {
   return net;
 }
 
-export class Soccer extends Match {
+class Soccer extends Match {
   constructor(ctx, stage, info) {
     super(ctx, stage, info);
     this.ball = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: -1, last: -1 };
@@ -160,6 +152,7 @@ export class Soccer extends Match {
     const b = this.ball, k = this.slots[b.last];
     this.score[team]++;
     this.lost = 1 - team;
+    if (k?.team === team) k.pts++;
     b.owner = -1;
     this.emit('g', team, k ? k.i : -1);
     this.turn(BREAK, 2.8);
@@ -192,7 +185,7 @@ export class Soccer extends Match {
     this.emit('k', s.i, type ? power : 0);
     return true;
   }
-  action(s, d) { if (d[0] === 'k' && d.length === 6 && fits(d.slice(2), KICK) && isInt(d[2], 0, 1)) this.#kick(s, d[2], d[3], d[4], d[5]); }
+  action(s, d) { if (d[0] === 'k' && d.length === 5 && fits(d.slice(1), KICK) && isInt(d[1], 0, 1)) this.#kick(s, d[1], d[2], d[3], d[4]); }
 
   // ── 컴퓨터 선수 ───────────────────────────
   #think(s, h) {
@@ -321,7 +314,8 @@ export class Soccer extends Match {
     if (s.leg) h.legs[1].rotation.x = -1.5 * Math.sin((s.leg / 0.22) * Math.PI);
     if (s.act) { h.legs[0].rotation.x = -1.3; h.rig.rotation.x = -0.32; h.rig.position.y -= 0.08; }
   }
-  show(dt, time) {
+  record(s) { return `${s.pts}골`; }
+  show(dt) {
     const b = this.ball, q = this.shown, p = this.me.body, ui = this.ctx.ui;
     const was = { x: q.x, z: q.z };
     if (this.fly) {
@@ -350,9 +344,17 @@ export class Soccer extends Match {
     const tx = clamp(q.x * 0.6 + p.x * 0.4, -HX + 5, HX - 5), tz = clamp((q.z * 0.5 + p.z * 0.5) * 0.6, -5, 5);
     e.x = snap ? tx : damp(e.x, tx, 4, dt); e.z = snap ? tz : damp(e.z, tz, 4, dt);
     const [ox, oz] = this.site, back = innerHeight < 480 ? 14 : 16.5;
-    if (tall) { camera.position.set(ox + e.x - f * 11.5, BASE + 14.5, oz + e.z); camera.lookAt(ox + e.x + f * 2.2, BASE, oz + e.z); }
-    else { camera.position.set(ox + e.x, BASE + back * 0.86, oz + e.z + f * back); camera.lookAt(ox + e.x, BASE + 0.4, oz + e.z - f * 0.6); }
+    if (tall) { camera.position.set(ox + e.x - f * 11.5, this.base + 14.5, oz + e.z); camera.lookAt(ox + e.x + f * 2.2, this.base, oz + e.z); }
+    else { camera.position.set(ox + e.x, this.base + back * 0.86, oz + e.z + f * back); camera.lookAt(ox + e.x, this.base + 0.4, oz + e.z - f * 0.6); }
     camera.fov = tall ? 60 : 47;
   }
 }
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+
+let pitch = null;
+export default {
+  id: 'soccer', name: '구름 축구', line: '두 명씩 편을 나눠 2분 동안 골을 넣어요. 벽에 맞은 공은 튕겨 나와요.', maxPlayers: 4, teams: true,
+  keys: [['WASD, 방향키', '움직이기'], ['Shift', '달리기'], ['Space 꾹', '슛 (오래 누를수록 세게)'], ['Space', '공이 없을 때는 발 뻗어 뺏기'], ['E', '패스']],
+  touch: [['왼쪽 밀기', '움직이기'], ['슛 꾹', '슛 (오래 누를수록 세게)'], ['뺏기', '공이 없을 때 발 뻗기'], ['패스', '같은 편에게 주기']],
+  create: (ctx) => makeGame(Soccer, 'soccer', () => (pitch ??= buildPitch()), ctx),
+};

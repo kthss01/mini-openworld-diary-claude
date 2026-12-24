@@ -81,37 +81,48 @@ export function buildHouse({ x, z, yaw = 0, ground, colliders = null }) {
   return { group: g, door: { x: dx, z: dz, y: ground(dx, dz), yaw }, update(time) { pad.position.y = H + 1.5 + Math.sin(time * 1.3) * 0.06; pad.rotation.z = Math.sin(time * 0.9) * 0.05; lamps.children.forEach((m, i) => m.scale.setScalar(0.1 + Math.max(0, Math.sin(time * 3 + i * 2.1)) * 0.03)); } };
 }
 
-/** 로비: 두 게임의 문이 있는 방. 나가는 문은 앞쪽(+z). */
-export function buildLobby() {
-  const g = new THREE.Group(), X = 8, Z = 7.5, H = 4.2, back = -Z;
+// 문 색깔 [문틀, 밝은 쪽, 간판]. 차례로 돌려 쓴다.
+const DOORS = [['#6fa556', '#9ccb79', '#4f8a45'], ['#9a78c4', '#c3a4e2', '#7a59a6'], ['#cf8a55', '#efbb8d', '#a05f34'], ['#5f93bd', '#9cc6e6', '#3f6f99'], ['#d07a94', '#efaabd', '#a24f6b']];
+const dot = (x, y, r, c, z = 0.36) => paint(cyl(r, r, 0.04, 20), c, { p: [x, y, z], r: [Math.PI / 2, 0, 0] }), pic = (w, h, c, x, y, top = null, z = 0.32) => cube(w, h, 0.04, c, x, y, z, top);
+/** 문 속 그림 (폭 2.8, 높이 2.5). 없는 게임은 별 하나를 그린다. */
+const ART = {
+  soccer: () => [pic(2.8, 1.1, '#6fae5c', 0, 0.6, '#8fc873'), pic(2.8, 1.4, '#a9d8ec', 0, 1.9, '#d4eef6'), pic(0.09, 1.1, '#fffaf0', -0.8, 1.3, null, 0.36), pic(0.09, 1.1, '#fffaf0', 0.8, 1.3, null, 0.36), pic(1.7, 0.09, '#fffaf0', 0, 1.85, null, 0.36)],
+  fps: () => [pic(2.8, 2.5, '#f6ecdc', 0, 1.3, '#fffaf0'), ...[[-0.8, 1.7, 0.42, CORAL], [-0.35, 1.35, 0.2, CORAL], [0.55, 1.9, 0.34, BLUE], [0.95, 1.5, 0.18, BLUE], [0.1, 0.8, 0.4, '#f3c64f'], [-0.6, 0.6, 0.16, '#f3c64f'], [0.8, 0.7, 0.24, '#7cc2ac']].map((d) => dot(...d))],
+  stones: () => [pic(2.8, 2.5, '#a9d8ec', 0, 1.3, '#d4eef6'), ...[0, 1, 2, 3, 4, 5, 6].map((i) => pic(0.42, 0.3 + i * 0.2, '#8fc873', -1.2 + i * 0.4, 0.2 + i * 0.1, '#b4dc93', 0.34)), dot(0.75, 1.98, 0.42, '#a89f95'), dot(-0.2, 1.22, 0.27, '#b9b0a5'), dot(-0.85, 0.75, 0.18, '#a89f95')],
+  maze: () => [pic(2.8, 2.5, '#fbe9d6', 0, 1.3, '#fffaf0'), ...[[2.3, 0.12, 0, 2.35], [2.3, 0.12, 0, 0.3], [0.12, 2.1, -1.1, 1.32], [0.12, 1.4, 1.1, 1.65], [1.5, 0.12, -0.3, 1.9], [0.12, 1, 0.55, 1.45], [1, 0.12, -0.55, 0.8], [0.12, 0.6, -0.6, 1.4]].map(([w, h, x, y]) => pic(w, h, '#5f9a55', x, y, '#8fc873', 0.36)), star(0, 1.35, 0.26)],
+};
+const star = (x, y, r) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, k = i % 2 ? r * 0.5 : r; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * k, Math.cos(a) * k); } return paint(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }), '#f3c64f', { p: [x, y, 0.36] }); };
+
+/** 로비: 게임마다 문이 하나씩 있는 방. games: [{ id, name }]. 나가는 문은 앞쪽(+z). */
+export function buildLobby(games) {
+  const gap = Math.max(4.4, 8 - Math.max(0, games.length - 2) * 1.8), X = Math.max(8, (games.length * gap) / 2 + 0.4), side = X - 8;
+  const g = new THREE.Group(), Z = 7.5, H = 4.2, back = -Z;
   const wall = (w, x, z, r) => { const m = solid([cube(w, H, 0.3, '#f3e3c8', 0, H / 2, 0, '#fff6e4'), cube(w, 0.5, 0.36, '#7cc2ac', 0, 0.25, 0, '#a9dec9'), cube(w, 0.16, 0.4, '#fffaf0', 0, H - 0.08, 0)]); m.position.set(x, 0, z); m.rotation.y = r; g.add(m); return m; };
   const walls = [[wall(X * 2, 0, back - 0.15, 0), 0, -1], [wall(X * 2, 0, Z + 0.15, 0), 0, 1], [wall(Z * 2, -X - 0.15, 0, Math.PI / 2), -1, 0], [wall(Z * 2, X + 0.15, 0, Math.PI / 2), 1, 0]];
   const parts = [cube(X * 2 + 0.6, 0.4, Z * 2 + 0.6, '#d8a873', 0, -0.2, 0, '#e8c08e')];
-  for (let i = -7; i <= 7; i++) parts.push(cube(0.03, 0.01, Z * 2, '#cf9d68', i + 0.5, 0.005, 0));
-  // 문틀 두 개
-  const gate = (x, c, d) => parts.push(cube(3.6, 3.1, 0.3, c, x, 1.55, back + 0.1, d), cube(3, 2.7, 0.36, '#4a4152', x, 1.35, back + 0.12), cube(4, 0.12, 1.4, d, x, 0.03, back + 0.9, c));
-  gate(-4, '#6fa556', '#9ccb79'); gate(4, '#9a78c4', '#c3a4e2');
-  // 축구 문 속 잔디, 물감 문 속 색깔
-  parts.push(cube(2.8, 1.1, 0.04, '#6fae5c', -4, 0.6, back + 0.32, '#8fc873'), cube(2.8, 1.4, 0.04, '#a9d8ec', -4, 1.9, back + 0.32, '#d4eef6'));
-  for (const s of [-1, 1]) parts.push(cube(0.09, 1.1, 0.05, '#fffaf0', -4 + s * 0.8, 1.3, back + 0.36));
-  parts.push(cube(1.7, 0.09, 0.05, '#fffaf0', -4, 1.85, back + 0.36));
-  parts.push(cube(2.8, 2.5, 0.04, '#f6ecdc', 4, 1.3, back + 0.32, '#fffaf0'));
-  for (const [x, y, r, c] of [[-0.8, 1.7, 0.42, CORAL], [-0.35, 1.35, 0.2, CORAL], [0.55, 1.9, 0.34, BLUE], [0.95, 1.5, 0.18, BLUE], [0.1, 0.8, 0.4, '#f3c64f'], [-0.6, 0.6, 0.16, '#f3c64f'], [0.8, 0.7, 0.24, '#7cc2ac']]) parts.push(paint(cyl(r, r, 0.04, 20), c, { p: [4 + x, y, back + 0.36], r: [Math.PI / 2, 0, 0] }));
+  for (let i = -Math.floor(X) + 1; i < X; i++) parts.push(cube(0.03, 0.01, Z * 2, '#cf9d68', i + 0.5 > X ? X : i + 0.5, 0.005, 0));
+  // 게임 문
+  const gates = {};
+  games.forEach(({ id }, i) => {
+    const x = (i - (games.length - 1) / 2) * gap, [c, d] = DOORS[i % DOORS.length];
+    gates[id] = { x, z: back + 1.1 };
+    parts.push(cube(3.6, 3.1, 0.3, c, x, 1.55, back + 0.1, d), cube(3, 2.7, 0.36, '#4a4152', x, 1.35, back + 0.12), cube(4, 0.12, 1.4, d, x, 0.03, back + 0.9, c));
+    for (const p of ART[id]?.() ?? [pic(2.8, 2.5, '#fbe9d6', 0, 1.3, '#fffaf0'), star(0, 1.4, 0.8)]) parts.push(p.translate(x, 0, back));
+  });
   // 나가는 문, 깔개
   parts.push(cube(2.1, 2.6, 0.24, '#9c7355', 0, 1.3, Z - 0.08), cube(1.74, 2.35, 0.3, '#d98f58', 0, 1.18, Z - 0.1, '#e8a970'), paint(ball(1), '#f3d36b', { p: [0.6, 1.1, Z - 0.32], s: 0.09 }));
   parts.push(paint(cyl(2.5, 2.5, 0.03, 40), '#e9b7a4', { p: [0, 0.02, -0.4] }), paint(cyl(2.1, 2.1, 0.04, 40), '#fbe9d6', { p: [0, 0.025, -0.4] }), paint(cyl(0.9, 0.9, 0.05, 32), '#8fc3b1', { p: [0, 0.03, -0.4] }));
   // 오락기 세 대, 빈백, 화분
   const boxes = [];
-  [[-7.2, -2.6, CORAL], [-7.2, -0.8, '#f3c64f'], [-7.2, 1, BLUE]].forEach(([x, z, c]) => {
+  [[-7.2 - side, -2.6, CORAL], [-7.2 - side, -0.8, '#f3c64f'], [-7.2 - side, 1, BLUE]].forEach(([x, z, c]) => {
     parts.push(cube(1.1, 1.9, 1.3, c, x, 0.95, z), cube(0.1, 0.62, 0.95, '#3d3650', x + 0.56, 1.42, z, '#5b5478'), cube(0.5, 0.12, 1.2, '#fffaf0', x + 0.72, 0.98, z, null, [0, 0, -0.15]), paint(ball(1), CORAL, { p: [x + 0.78, 1.2, z - 0.25], s: 0.08 }), paint(cyl(0.02, 0.02, 0.2, 6), '#4a4152', { p: [x + 0.78, 1.1, z - 0.25] }), cube(1, 0.34, 1.2, '#fffaf0', x + 0.05, 2.05, z));
     boxes.push({ x: x + 0.1, z, w: 1.5, d: 1.3, h: 2 });
   });
-  [[6.4, -0.6, '#e9a6b5'], [6.6, 1.5, '#8fc3b1'], [5.6, 3.6, '#f0c768']].forEach(([x, z, c]) => { parts.push(paint(ball(3), c, { p: [x, 0.36, z], s: [0.85, 0.46, 0.85] }), paint(ball(3), c, { p: [x + 0.35, 0.72, z], s: [0.5, 0.5, 0.75] })); boxes.push({ x: x + 0.1, z, w: 1.3, d: 1.3, h: 0.6 }); });
-  for (const x of [-1.2, 1.2]) { parts.push(paint(cyl(0.42, 0.32, 0.6), '#cf7d5c', { p: [x, 0.3, back + 0.7] }), paint(ball(2), '#5f9a55', { p: [x, 0.95, back + 0.7], s: [0.5, 0.6, 0.5], top: '#a7d277' })); boxes.push({ x, z: back + 0.7, w: 0.7, d: 0.7, h: 1.4 }); }
+  [[6.4 + side, -0.6, '#e9a6b5'], [6.6 + side, 1.5, '#8fc3b1'], [5.6 + side, 3.6, '#f0c768']].forEach(([x, z, c]) => { parts.push(paint(ball(3), c, { p: [x, 0.36, z], s: [0.85, 0.46, 0.85] }), paint(ball(3), c, { p: [x + 0.35, 0.72, z], s: [0.5, 0.5, 0.75] })); boxes.push({ x: x + 0.1, z, w: 1.3, d: 1.3, h: 0.6 }); });
+  if (games.length === 2) for (const x of [-1.2, 1.2]) { parts.push(paint(cyl(0.42, 0.32, 0.6), '#cf7d5c', { p: [x, 0.3, back + 0.7] }), paint(ball(2), '#5f9a55', { p: [x, 0.95, back + 0.7], s: [0.5, 0.6, 0.5], top: '#a7d277' })); boxes.push({ x, z: back + 0.7, w: 0.7, d: 0.7, h: 1.4 }); }
   g.add(solid(parts));
   const put = (text, x, y, z, w, h, o, ry = 0) => { const s = sign(text, w, h, o); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
-  put('구름 축구', -4, 3.45, back + 0.3, 3, 0.62, { bg: '#4f8a45', color: '#fffaf0', size: 80 });
-  put('물감 퐁퐁', 4, 3.45, back + 0.3, 3, 0.62, { bg: '#7a59a6', color: '#fffaf0', size: 80 });
+  games.forEach(({ id, name }, i) => put(name, gates[id].x, 3.45, back + 0.3, 3.4, 0.62, { bg: DOORS[i % DOORS.length][2], color: '#fffaf0', size: Math.min(80, 640 / name.length) }));
   put('나가는 문', 0, 2.95, Z - 0.05, 1.9, 0.46, { bg: '#4a4152', color: '#ffe3a0', size: 84 }, Math.PI);
-  return { group: g, ground: new Ground(X, Z, boxes), hx: X, hz: Z, h: H, walls, gates: { soccer: { x: -4, z: back + 1.1 }, fps: { x: 4, z: back + 1.1 } }, door: { x: 0, z: Z - 0.9 } };
+  return { group: g, ground: new Ground(X, Z, boxes), hx: X, hz: Z, h: H, walls, gates, door: { x: 0, z: Z - 0.9 } };
 }
