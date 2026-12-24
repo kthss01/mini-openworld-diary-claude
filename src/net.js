@@ -37,7 +37,7 @@ export function readHello(d) {
 }
 /** 섬에 지은 것 전체: { rev, list } */
 export function readWorld(d) {
-  if (!d || typeof d !== 'object' || !Number.isInteger(d.rev) || d.rev < 0 || !Array.isArray(d.list) || d.list.length > MAX_BLOCKS) return null;
+  if (!d || typeof d !== 'object' || !Number.isInteger(d.rev) || d.rev < 0 || d.rev > 1e9 || !Array.isArray(d.list) || d.list.length > MAX_BLOCKS) return null;
   return { rev: d.rev, list: d.list.filter(readBlock) };
 }
 /** 블록 하나를 놓거나(1) 든 것(0): [0 또는 1, ...블록] */
