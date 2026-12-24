@@ -3,6 +3,7 @@ import { paint, toon, paintMat, rng, damp, dampAngle, smoothstep } from './util.
 import { Kit } from './city-build.js';
 import { BLOCKS, CURB, RIVER } from './city-plan.js';
 import { BRIDGE_TOP } from './city.js';
+import { Traffic } from './city-traffic.js';
 
 const ball = (d = 2) => new THREE.IcosahedronGeometry(1, d);
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
@@ -55,9 +56,10 @@ const COATS = ['#e0705d', '#5b9aa0', '#d99a45', '#8c7cc4', '#6f9a72', '#e08aa0',
 
 /** 도시의 동물과 주민. 숲의 Critters와 같은 모양으로 쓴다. */
 export class CityCritters {
-  constructor(terrain) {
+  constructor(terrain, colliders) {
     this.T = terrain; this.group = new THREE.Group();
     const add = (o) => { this.group.add(o); return o; }, r = rng(19);
+    this.traffic = new Traffic(colliders); add(this.traffic.group);
     this.pigeons = Array.from({ length: 9 }, (_, i) => { const m = add(pigeon(['#9aa5b8', '#b3a9b8', '#d9d3cc'][i % 3], ['#c3ccd8', '#d3cad6', '#f3efe8'][i % 3])), p = this.#spot(); m.position.set(p.x, CURB, p.z); return { m, yaw: r() * 6, wait: r() * 3, o: r() * 9, fly: 0, from: p, to: p }; });
     this.cat = { m: add(cat()), yaw: 0, wait: 2, tx: -40, tz: 30, o: 0 };
     this.cat.m.position.set(-40, CURB, 30); this.cat.m.scale.setScalar(1.15);
@@ -84,6 +86,7 @@ export class CityCritters {
   #spot() { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * 6; return new THREE.Vector3(30 + Math.cos(a) * d, CURB, -24 + Math.sin(a) * d); }
 
   update(dt, t, player, night) {
+    this.traffic.update(dt, t, player, night);
     let best = 1e9;
     for (const p of this.pigeons) {
       const { m } = p, near = Math.hypot(m.position.x - player.x, m.position.z - player.z);

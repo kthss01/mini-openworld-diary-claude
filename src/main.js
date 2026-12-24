@@ -113,10 +113,11 @@ async function boot() {
   hero.setCrown(journal.crowned);
   // 자동차는 쌓아 둔 블록에도 막힌다
   const solid = { live: colliders.live, resolve(p, r) { colliders.resolve(p, r); blocks.resolve(p, r, 0.1); } };
-  const cars = world && new world.Cars({ spots: world.CAR_SPOTS, terrain, props, colliders: solid, state, input, cam, sound, hero });
+  const cars = world && new world.Cars({ spots: world.CAR_SPOTS, terrain, props, colliders: solid, state, input, cam, sound, hero, toast: (...a) => toast(...a) });
   if (cars) scene.add(cars.group);
   const walkers = new Friends(cars); // 함께 걷는 사람들
   scene.add(walkers.group);
+  critters.traffic?.meet?.({ cars, walkers, blocks }); // 스스로 달리는 차가 피할 것들
   const above = new THREE.Group(), bubble = new Bubble(above); // 내 머리 위 말풍선
   scene.add(above);
 
@@ -197,6 +198,7 @@ async function boot() {
         mctx.strokeText(p.name, X(p.x), Y(p.z) + 25); mctx.fillText(p.name, X(p.x), Y(p.z) + 25);
       }
     }
+    cars?.guide.map(mctx, X, Y, bigMap, px);
     for (const f of walkers.here) {
       let x = X(f.group.position.x) - px / 2, y = Y(f.group.position.z) - px / 2;
       const far = Math.hypot(x, y), edge = px / 2 - 20;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { paint, toon, paintMat, rng } from './util.js';
 import { PLACES } from './data.js';
+import { CAR_SPOTS } from './city-data.js';
 import { SLABS, BLOCKS, EDGES, ROADS, PLAN, SPANS, RIVER, ROAD, CURB, LAWN, HALF_ROAD, AWNINGS, CityTerrain, plantCity } from './city-plan.js';
 import { Kit, Signs, raise } from './city-build.js';
 
@@ -93,6 +94,8 @@ export class CityProps {
         }
       }
     }
+    // 광장의 주차 칸
+    for (const [, x, z] of CAR_SPOTS.slice(0, 4)) for (const [x0, x1, z0, z1] of [[-1.45, -1.33, -2.4, 2.4], [1.33, 1.45, -2.4, 2.4], [-1.45, 1.45, -2.52, -2.4]]) k.quad([x + x0, CURB + 0.02, z + z1], [x + x1, CURB + 0.02, z + z1], [x + x1, CURB + 0.02, z + z0], [x + x0, CURB + 0.02, z + z0], [0, 1, 0], white);
     this.group.add(k.mesh(toon({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { cast: false }));
   }
 
