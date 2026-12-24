@@ -319,7 +319,7 @@ function home() {
   for (const [dx, dz] of [[0.1, 0.55], [-0.12, -0.55]]) R.put([paint(cyl(0.11, 0.08, 0.16), CREAM, { p: [0, 0.08, 0] }), paint(cyl(0.09, 0.09, 0.02), '#a8683f', { p: [0, 0.155, 0] })], -3.1 + dx, -0.5 + dz, 0, 0.97);
   const steam = puffs(R, -2.85, 1.45, -0.6, { size: 0.12, spread: 0.1, always: 0.25 });
   const tea = next(['쑥차 한 모금. 배 속까지 봄이 되었다.', '찻잔이 두 개다. 하나는 언제 올지 모르는 손님 것.', '주전자가 삐이, 하고 노래를 불렀다.']);
-  R.use(-3.1, -0.5, '차 따르기', (I) => { steam.go(2.4); I.sound.tone(880, { dur: 0.7, vol: 0.03, to: 1320 }); I.toast('따뜻한 차', tea()); }, { r: 1.9 });
+  R.use(-3.1, -0.5, '차 따르기', (I) => { steam.go(2.4); I.sound.tone(880, { dur: 0.7, vol: 0.03, to: 1320 }); I.toast('따뜻한 차', tea()); I.eat?.('tea'); }, { r: 1.9 });
 
   armchair(R, 3.0, 3.35, -2.45, '#c9705c', '#eb9f86');
   shelf(R, ...onWall(6.05, -0.72), 2, 2.2, 3, { seed: 4, kind: 'jar' });
@@ -515,7 +515,7 @@ function cafe() {
   const steam = puffs(R, -1.6, 1.4, 3.05, { size: 0.13, spread: 0.1 });
   let warm = 0; R.live.push((dt) => { warm -= dt; cup.visible = warm > 0; });
   const sip = next(['마시멜로가 배처럼 떠 있다. 선장은 나다.', '첫 모금은 언제나 조금 뜨겁고, 둘째 모금은 언제나 딱 좋다.', '컵 바닥에 웃는 얼굴이 그려져 있었다.']);
-  R.use(-1.6, 2.6, '코코아 주문하기', (I) => { warm = 45; steam.go(6); I.sound.puff(1400, 0.8, 0.09); chime(I, [659, 880], 0.7); I.toast('따끈한 코코아 나왔습니다', sip()); }, { r: 1.6 });
+  R.use(-1.6, 2.6, '코코아 주문하기', (I) => { warm = 45; steam.go(6); I.sound.puff(1400, 0.8, 0.09); chime(I, [659, 880], 0.7); I.toast('따끈한 코코아 나왔습니다', sip()); I.eat?.('cocoa'); }, { r: 1.6 });
 
   for (const [x, z, c] of [[-4.2, -0.4, CORAL], [-3.6, -3.5, GOLD], [3.7, -3.4, MINT]]) {
     roundTable(R, x, z, 0.85, CREAM);
@@ -628,7 +628,7 @@ function apartment() {
     paint(box(4.4, 0.08, 0.4), OAK, { p: [0, 2.35, -0.25] }), ...[-1.7, -1.2, -0.6, 0.2, 0.8, 1.5].map((x, i) => paint(cyl(0.13, 0.1, 0.24), GOODS[i], { p: [x, 2.5, -0.25] }))], -3.9, 5, Math.PI); R.solid(-3.9, 5, 4.5, 1, 1.09);
   const soup = puffs(R, -2.5, 1.6, 5, { size: 0.15, spread: 0.12, always: 0.3 });
   const taste = next(['당근이 별 모양으로 썰려 있다. 누가 그랬을까. 나다.', '조금 싱겁다. 소금을 한 꼬집, 콧노래를 두 꼬집.', '보글보글 소리는 집에서 나는 소리 중에 제일 좋다.']);
-  R.use(-2.5, 4.1, '수프 맛보기', (I) => { soup.go(3); I.sound.puff(700, 0.4, 0.07); I.toast('보글보글', taste()); }, { r: 1.4 });
+  R.use(-2.5, 4.1, '수프 맛보기', (I) => { soup.go(3); I.sound.puff(700, 0.4, 0.07); I.toast('보글보글', taste()); I.eat?.('soup'); }, { r: 1.4 });
   // 어항
   const fx = 5.9, fz = -1.2;
   R.put([paint(box(0.8, 0.95, 1.9), WOOD, { p: [0, 0.47, 0], top: OAK }), paint(box(0.7, 0.1, 1.7), '#e6d4ae', { p: [0, 1.05, 0] }), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => paint(box(0.05, 1, 0.05), '#5a6472', { p: [a * 0.34, 1.5, b * 0.84] })), paint(box(0.76, 0.1, 1.76), '#5a6472', { p: [0, 2.03, 0] }), paint(ball(1), STONE, { p: [0.05, 1.12, 0.5], s: [0.16, 0.13, 0.2] }), ...[-0.6, -0.45, 0.2].map((q, i) => paint(cone(0.07, 0.4 + i * 0.12, 6), LEAF, { p: [0.1, 1.3, q], top: LEAF2 }))], fx, fz); R.solid(fx, fz, 0.8, 1.9, 2.1);

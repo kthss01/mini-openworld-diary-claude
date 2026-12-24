@@ -23,6 +23,8 @@ import { Chat } from './chat.js';
 import { Journal, loadSave, writeSave, clearSave, POS } from './journal.js';
 import { Games } from './games/index.js';
 import { loadWorld } from './worlds.js';
+import { Food } from './food.js';
+import { takeFoodPictures } from './food-models.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
@@ -84,6 +86,7 @@ async function boot() {
   const sky = new Sky(scene, terrain);
   await say('친구들을 부르는 중…');
   const portraits = takePortraits(renderer), blockPictures = takeBlockPictures(renderer);
+  const foodPictures = takeFoodPictures(renderer);
   const hero = new Hero(loadSave().look);
   scene.add(hero.root);
 
@@ -105,7 +108,7 @@ async function boot() {
   const journal = new Journal(save.entries ?? {}, {
     onToggle: (open) => { state.paused = open; input.reset(); if (open) sound.page(); },
   });
-  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: games.inside ? games.savePos() : rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries });
+  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: games.inside ? games.savePos() : rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries, food: food.data });
   const complete = () => journal.count === SUBJECTS.length;
   hero.setCrown(journal.crowned);
   // 자동차는 쌓아 둔 블록에도 막힌다
@@ -181,6 +184,7 @@ async function boot() {
       mctx.fillStyle = '#4a4152'; mctx.fillRect(x - w * 0.75, y - w * 0.09, w * 0.56, w * 0.18); mctx.fillRect(x - w * 0.56, y - w * 0.28, w * 0.18, w * 0.56);
       mctx.fillStyle = '#d65f4c'; mctx.beginPath(); mctx.arc(x + w * 0.5, y, w * 0.2, 0, 7); mctx.fill();
     }
+    food.drawMap(mctx, X, Y, bigMap);
     mctx.fillStyle = '#a5683f';
     for (const b of blocks.all()) {
       const x = X(b.x), y = Y(b.z), w = Math.max(k, 2);
@@ -224,6 +228,12 @@ async function boot() {
 
   // ── 건물 안 ───────────────────────────
   const rooms = new Interiors({ scene, props, state, cam, sky, sound, toast, hero: hero.root, keep: [walkers.group, above], ground: (x, z) => { const h = terrain.heightAt(x, z); return Math.max(h, props.floorAt(x, z, h + 1)); } });
+
+  // ── 배고픔과 음식 ───────────────────────────
+  const food = new Food({
+    map: MAP, scene, above, bubble, state, input, sound, hero, rooms, props, terrain, colliders, blocks, pictures: foodPictures, toast, save: save.food, persist: () => state.playing && persist(),
+    busy: () => !!state.ride || builder.on || state.observing > 0 || state.swim || state.glide,
+  });
 
   // ── 관찰하기 ───────────────────────────
   const nearestTarget = () => {
@@ -626,7 +636,7 @@ async function boot() {
   setMute();
   setCount();
   $('btn-help').addEventListener('click', () => { const h = $('help'); h.hidden = !h.hidden; $('btn-help').setAttribute('aria-expanded', !h.hidden); });
-  $('btn-reset').addEventListener('click', () => { if (confirm('수첩 기록과 위치를 모두 지우고 처음부터 시작할까요? 지은 건물은 그대로 남아요.')) { state.playing = false; clearSave(); location.reload(); } });
+  $('btn-reset').addEventListener('click', () => { if (confirm('수첩 기록과 음식, 위치를 모두 지우고 처음부터 시작할까요? 지은 건물은 그대로 남아요.')) { state.playing = false; clearSave(); location.reload(); } });
   drawInvite();
   $('start').addEventListener('click', () => {
     document.body.classList.add('playing');
@@ -667,7 +677,7 @@ async function boot() {
     if (jump) state.sit = false;
 
     // 걷기↔달리기 속도는 서서히 바뀌고, 오르막에서는 조금 느려진다
-    const goal = state.swim ? SWIM * (input.run ? 1.5 : 1) : state.glide ? 9.5 : input.run ? RUN : WALK;
+    const goal = state.swim ? SWIM * (input.run ? 1.5 : 1) : state.glide ? 9.5 : input.run ? RUN * food.pace : WALK;
     state.top = damp(state.top, goal, 5, dt);
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     const dx = fx * ax.y - fz * ax.x, dz = fz * ax.y + fx * ax.x;
@@ -892,6 +902,7 @@ async function boot() {
       if (input.hit('KeyT')) openTray();
     };
     if (games.update(dt, time, !go)) { // 게임 방 안에서는 이동, 카메라, 화면 글을 게임 방이 맡는다
+      food.rest();
       if (go) social();
       bubble.update(dt, 2.3, camera.position.distanceTo(state.view), calm.matches);
       renderer.shadowMap.needsUpdate = !lite || frame++ % 2 === 0;
@@ -924,6 +935,7 @@ async function boot() {
       const stepped = hero.update(dt, { ...state, yaw: state.viewYaw, vy: state.vel.y, calm: calm.matches, write: state.observing > 0, ...(state.ride && { speed: 0, sit: true }) });
       if (stepped) { sound.footstep(false); if (state.speed > 6.5) puff(1, 0.4); }
       above.position.copy(state.view);
+      food.update(dt, time);
       critters.update(dt, time, state.pos, sky.night);
       props.update(dt, time, sky.night);
       for (const m of dust) {
@@ -1001,7 +1013,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, games, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, games, food, get party() { return party; } };
 }
 
 boot().catch((e) => {
