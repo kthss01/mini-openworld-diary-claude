@@ -1,0 +1,42 @@
+/* 함정 미로 탈출. 색과 글꼴은 style.css의 변수를 쓴다. */
+#maze-hud { position: fixed; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); font-size: 20px; }
+.mz-top { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 14px; padding: 5px 22px 7px; background: var(--paper); border-radius: 16px; box-shadow: 0 3px 0 #40394a26; white-space: nowrap; }
+.mz-time { min-width: 2.3em; font-size: 36px; line-height: 1.15; text-align: center; font-variant-numeric: tabular-nums; }
+.mz-time.late { color: var(--coral); }
+.mz-zone { font-size: 22px; font-weight: 700; }
+
+.mz-list { position: absolute; top: 18px; left: 18px; width: 240px; padding: 8px 14px; list-style: none; background: var(--paper); border-radius: 16px; box-shadow: 0 3px 0 #40394a26; }
+.mz-list li { display: flex; align-items: center; gap: 9px; min-height: 34px; }
+.mz-list li + li { border-top: 2px dashed var(--line); }
+.mz-list i { flex: none; width: 14px; height: 14px; margin: 0 5px; border-radius: 50%; font-style: normal; }
+.mz-list .done i { width: 24px; height: 24px; margin: 0; color: #fff; font-size: 18px; font-weight: 700; line-height: 24px; text-align: center; }
+.mz-list strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-list span { color: var(--soft); font-size: 18px; white-space: nowrap; }
+.mz-list .done span { color: var(--ink); font-weight: 700; }
+
+.mz-map { position: absolute; right: 14px; bottom: 14px; width: 220px; height: 220px; }
+.mz-big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: clamp(72px, 15vmin, 150px); line-height: 1; color: var(--paper); text-shadow: 0 4px 0 #48639077, 0 6px 30px #2c426688; opacity: 0; }
+.mz-big.on { opacity: 1; animation: mz-pop .28s ease-out; }
+@keyframes mz-pop { from { transform: scale(1.5); opacity: 0; } }
+.mz-tip { position: absolute; left: 50%; bottom: 84px; max-width: min(620px, 80vw); transform: translate(-50%, 10px); padding: 8px 20px 9px; font-size: 22px; font-weight: 700; text-align: center; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; opacity: 0; transition: opacity .2s, transform .2s; }
+.mz-tip.on { opacity: 1; transform: translate(-50%, 0); }
+.mz-keys { position: absolute; left: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 18px; color: var(--paper); text-shadow: 0 1px 6px #2c4266cc, 0 0 2px #2c4266; }
+.mz-keys kbd { display: inline-block; min-width: 64px; margin-right: 8px; padding: 0 8px; font: inherit; font-weight: 700; text-align: center; color: var(--ink); text-shadow: none; background: var(--paper); border-radius: 7px; }
+.mz-watch { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px; font-size: 21px; font-weight: 700; background: var(--paper); border-radius: 16px; box-shadow: 0 3px 0 #40394a26; pointer-events: auto; white-space: nowrap; }
+.mz-watch span { padding: 0 12px; }
+.mz-watch button { min-height: 44px; padding: 2px 18px; font-weight: 700; color: var(--paper); background: var(--blue); border-radius: 11px; }
+@media (max-width: 760px) {
+  .mz-list { top: 78px; left: 10px; width: 190px; font-size: 17px; }
+  .mz-map { width: 150px; height: 150px; top: 78px; right: 6px; bottom: auto; }
+  .mz-keys { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .mz-big.on { animation: none; } .mz-tip { transition: none; } }
+
+/* 시험용 실행기(?game=maze). 로비가 생기면 필요 없다. */
+.maze-dev #hud, .maze-dev #toast { display: none; }
+#maze-dev { position: fixed; z-index: 4; top: 24px; left: 24px; width: 320px; padding: 18px 20px; font-size: 20px; background: var(--paper); border-radius: 16px; visibility: hidden; }
+.playing #maze-dev { visibility: visible; }
+#maze-dev ol { padding-left: 1.6em; }
+#maze-dev div { display: flex; gap: 8px; margin-top: 12px; }
+#maze-dev select { font: inherit; }
+#maze-dev button { padding: 4px 18px; font-weight: 700; color: var(--paper); background: var(--coral); border-radius: 10px; }

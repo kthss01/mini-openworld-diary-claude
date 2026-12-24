@@ -724,8 +724,10 @@ async function boot() {
 
   // ── 한 프레임 ───────────────────────────
   let time = 0, hudT = 0, frame = 0, lite = false;
+  let devGame = null; // ?game=maze 시험용 실행기
   function step(dt) {
     time += dt;
+    if (devGame && state.playing) return devGame(dt, time);
     const go = !state.paused;
     if (state.playing && go) {
       if (input.hit('KeyB')) builder.toggle();
@@ -821,6 +823,7 @@ async function boot() {
       frames = span = 0;
     }
   });
+  if (new URLSearchParams(location.search).get('game') === 'maze') devGame = (await import('./games/maze-dev.js')).run({ renderer, scene, camera, input, sound, state, hero, sky, walkers, bus, party: () => party });
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
