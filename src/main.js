@@ -11,6 +11,7 @@ import { LOOKS } from './looks.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Friends } from './friends.js';
+import { Interiors } from './interiors.js';
 import * as net from './net.js';
 import { Journal, loadSave, writeSave, clearSave } from './journal.js';
 
@@ -89,7 +90,7 @@ async function boot() {
   const journal = new Journal(save.entries ?? {}, {
     onToggle: (open) => { state.paused = open; input.reset(); if (open) sound.page(); },
   });
-  const persist = () => writeSave({ hour: state.hour, day: state.day, pos: state.pos.toArray(), muted: sound.muted, look: hero.id, entries: journal.entries });
+  const persist = () => writeSave({ hour: state.hour, day: state.day, pos: rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries });
   const complete = () => journal.count === SUBJECTS.length;
   hero.setCrown(complete());
   const walkers = new Friends(); // 함께 걷는 사람들
@@ -188,6 +189,9 @@ async function boot() {
   $('toast').addEventListener('click', () => { $('toast').classList.remove('on'); if (state.playing) journal.open(); });
   const setCount = () => { $('count').textContent = `${journal.count}/${SUBJECTS.length}`; };
 
+  // ── 건물 안 ───────────────────────────
+  const rooms = new Interiors({ scene, props, state, cam, sky, sound, toast, hero: hero.root, keep: [walkers.group], ground: (x, z) => { const h = terrain.heightAt(x, z); return Math.max(h, props.floorAt(x, z, h + 1)); } });
+
   // ── 관찰하기 ───────────────────────────
   const nearestTarget = () => {
     let best = null, bd = 1e9;
@@ -270,8 +274,9 @@ async function boot() {
   function visit(f) {
     const s = f.buf.at(-1);
     if (!s) return;
+    rooms.warp(rooms.roomOf(s));
     state.pos.set(s.x + Math.sin(s.yaw) * 1.5, s.y + 0.5, s.z + Math.cos(s.yaw) * 1.5);
-    colliders.resolve(state.pos, 0.36);
+    rooms.resolve(state.pos, 0.36) || colliders.resolve(state.pos, 0.36);
     if (Math.abs(floorAt() - s.y) > 1) state.pos.set(s.x, s.y + 0.5, s.z); // 다리나 절벽 끝이면 바로 그 자리에
     state.pos.y = Math.max(state.pos.y, floorAt() + 0.3);
     state.pos.yV = 0;
@@ -396,7 +401,8 @@ async function boot() {
   // ── 버튼과 단축키 ───────────────────────────
   $('btn-journal').addEventListener('click', () => journal.open());
   $('btn-sit').addEventListener('click', () => { state.sit = !state.sit; });
-  $('prompt').addEventListener('click', observe);
+  const use = () => rooms.use() || observe();
+  $('prompt').addEventListener('click', use);
   const setMute = () => { $('btn-sound').setAttribute('aria-pressed', !sound.muted); $('btn-sound').textContent = sound.muted ? '소리 꺼짐' : '소리 켜짐'; };
   $('btn-sound').addEventListener('click', () => { sound.toggle(); setMute(); persist(); });
   setMute();
@@ -429,7 +435,7 @@ async function boot() {
   setInterval(() => state.playing && !state.paused && persist(), 15000);
 
   // ── 플레이어 이동 ───────────────────────────
-  const floorAt = () => Math.max(terrain.heightAt(state.pos.x, state.pos.z), props.floorAt(state.pos.x, state.pos.z, state.pos.y));
+  const floorAt = () => rooms.floorAt(state.pos) ?? Math.max(terrain.heightAt(state.pos.x, state.pos.z), props.floorAt(state.pos.x, state.pos.z, state.pos.y));
   function move(dt) {
     const p = state.pos, v = state.vel;
     const locked = state.observing > 0;
@@ -446,7 +452,7 @@ async function boot() {
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     const dx = fx * ax.y - fz * ax.x, dz = fz * ax.y + fx * ax.x;
     let top = state.top;
-    if (state.grounded && mag > 0.1) {
+    if (state.grounded && mag > 0.1 && !state.room) {
       const rise = terrain.heightAt(p.x + (dx / mag) * 0.8, p.z + (dz / mag) * 0.8) - terrain.heightAt(p.x, p.z);
       top *= 1 - clamp(rise * 0.45, -0.08, 0.35);
     }
@@ -463,7 +469,7 @@ async function boot() {
     p.x += v.x * dt;
     p.z += v.z * dt;
     const bx = p.x, bz = p.z;
-    colliders.resolve(p, 0.36);
+    rooms.resolve(p, 0.36) || colliders.resolve(p, 0.36);
     // 부딪힌 방향의 속도만 없애서 나무나 벽을 따라 미끄러지게 한다
     const nx = p.x - bx, nz = p.z - bz, push = Math.hypot(nx, nz);
     if (push > 1e-5) {
@@ -499,7 +505,7 @@ async function boot() {
         if (Math.abs(jumpUp) > 0.07) state.lift -= jumpUp;
         p.y = floor; v.y = 0;
       } else {
-        state.glide = input.jumpHeld && v.y < 0.5 && p.y - floor > 0.7;
+        state.glide = !state.room && input.jumpHeld && v.y < 0.5 && p.y - floor > 0.7;
         // 활공: 빠르게 떨어지던 중이면 잎이 펴지며 서서히 느려진다
         if (state.glide && v.y < -1.9) v.y = damp(v.y, -1.9, 7, dt);
         else v.y -= GRAVITY * dt * (v.y > 0 && !input.jumpHeld ? 1.5 : 1);
@@ -537,6 +543,7 @@ async function boot() {
   const eye = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** 카메라가 땅이나 큰 건물에 막히지 않고 뒤로 갈 수 있는 거리 */
   function clearance(max, sy, cy, cp, sp) {
+    if (state.room) return max; // 방 안에서는 rooms.frame이 맡는다
     const at = cam.at, steps = 26;
     let was = 1;
     for (let i = 1; i <= steps; i++) {
@@ -587,6 +594,7 @@ async function boot() {
     eye.y = Math.max(eye.y, terrain.heightAt(eye.x, eye.z) + 0.3, 0.3);
     camera.position.copy(eye);
     camera.lookAt(at);
+    rooms.frame(camera, at, dt);
     const wide = state.playing && !calm.matches ? smoothstep(WALK + 0.6, RUN, state.speed) * 5 : 0;
     cam.wide = damp(cam.wide, wide, 3, dt);
     camera.fov = cam.fov + cam.wide;
@@ -601,7 +609,7 @@ async function boot() {
     time += dt;
     const go = !state.paused;
     if (state.playing && go) {
-      if (input.hit('KeyE')) observe();
+      if (input.hit('KeyE')) use();
       if (input.hit('KeyJ') || input.hit('Tab')) journal.open();
       if (input.hit('KeyM')) toggleMap();
       if (input.hit('KeyC')) $('btn-friends').click();
@@ -611,6 +619,7 @@ async function boot() {
       if (state.hour >= 24) { state.hour -= 24; state.day++; }
       if (state.observing > 0) { state.observing -= dt; if (state.observing <= 0) { state.observing = 0; finishObserve(); } }
       state.subject = nearestTarget();
+      rooms.update(dt, time);
     }
     if (go) {
       hero.root.position.copy(state.view);
@@ -632,6 +641,7 @@ async function boot() {
     walkers.update(dt, camera, calm.matches);
     nature.update(time, state.pos);
     sky.update(state.hour, dt, time, state.view, camera.position);
+    rooms.light(time);
 
     const night = isNight(state.hour);
     for (const t of targets) {
@@ -647,9 +657,9 @@ async function boot() {
 
   function hud(dt) {
     if (!state.playing) return;
-    const t = state.subject, show = !!t && state.observing <= 0 && !state.paused && state.grounded;
+    const t = state.subject, act = rooms.action, show = !!(act || t) && state.observing <= 0 && !state.paused && state.grounded;
     $('prompt').classList.toggle('on', show);
-    if (show) $('prompt-name').textContent = journal.has(t.id) ? `${t.name} 다시 보기` : `${t.name} 관찰하기`;
+    if (show) $('prompt-name').textContent = act ? act.label : journal.has(t.id) ? `${t.name} 다시 보기` : `${t.name} 관찰하기`;
     hudT -= dt;
     if (hudT > 0) return;
     hudT = 0.12;
@@ -657,8 +667,8 @@ async function boot() {
     $('btn-sit').textContent = state.sit ? '일어나기' : '쉬기';
     $('hand').style.transform = `rotate(${(state.hour / 24) * 360}deg)`;
     const place = terrain.placeAt(state.pos.x, state.pos.z);
-    $('place').textContent = place?.name ?? '들판 어딘가';
-    sound.update(sky.night, state.speed);
+    $('place').textContent = rooms.name ?? place?.name ?? '들판 어딘가';
+    sound.update(sky.night, state.room ? -3.5 : state.speed); // 방 안에서는 바람 소리가 작아진다
     drawMap();
   }
 
@@ -687,7 +697,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, walkers, joinParty, leaveParty, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, walkers, rooms, joinParty, leaveParty, get party() { return party; } };
 }
 
 boot().catch((e) => {
