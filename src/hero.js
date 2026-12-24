@@ -1,135 +1,46 @@
 import * as THREE from 'three';
 import { toon, damp, clamp, smoothstep } from './util.js';
+import { LOOKS, DEFAULT_LOOK, part, pivot, sph } from './looks.js';
 
-// 누비: 누빔 이불처럼 생긴 푸른 몸, 축 늘어진 산호색 귀 끝, 나뭇잎 꼬리를 가진 이 프로젝트의 오리지널 캐릭터.
-const BLUE = '#86a5cf', DEEP = '#6586b8', CREAM = '#f7ecd6', CORAL = '#f0907a', INK = '#33303d';
-
-function quiltTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = BLUE;
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = 'rgba(247,236,214,.75)';
-  g.lineWidth = 3;
-  g.setLineDash([9, 7]);
-  for (let i = -256; i <= 512; i += 42.67) {
-    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.stroke();
-    g.beginPath(); g.moveTo(i, 256); g.lineTo(i + 256, 0); g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2, 1);
-  return t;
-}
-
-const mats = {};
-const mat = (c) => (mats[c] ??= toon({ color: c }));
-const sph = new THREE.SphereGeometry(1, 24, 18);
-
-function part(parent, geo, m, p = [0, 0, 0], s = 1, r = [0, 0, 0]) {
-  const o = new THREE.Mesh(geo, typeof m === 'string' ? mat(m) : m);
-  o.position.set(...p);
-  o.scale.set(...(Array.isArray(s) ? s : [s, s, s]));
-  o.rotation.set(...r);
-  o.castShadow = true;
-  parent.add(o);
-  return o;
-}
-function pivot(parent, p) {
-  const g = new THREE.Group();
-  g.position.set(...p);
-  parent.add(g);
-  return g;
-}
-
-export class Nubi {
-  constructor() {
+/** 주인공. 생김새는 looks.js에서 가져오고, 움직임은 모두가 함께 쓴다. */
+export class Hero {
+  constructor(look = DEFAULT_LOOK) {
     this.root = new THREE.Group();
+    this.phase = 0; this.squash = 0; this.squashV = 0; this.blink = 2; this.sit = 0; this.swim = 0; this.glide = 0; this.write = 0; this.t = 0;
+    this.lastYaw = 0; this.gait = 0; this.foot = 1; this.lean = 0; this.push = 0; this.lastSpeed = 0;
+    this.crowned = false;
+    this.wear(look);
+  }
+
+  /** 다른 캐릭터로 갈아입는다. 위치와 동작 상태는 그대로 이어진다. */
+  wear(id) {
+    this.id = LOOKS[id] ? id : DEFAULT_LOOK;
+    this.look = LOOKS[this.id];
+    this.root.traverse((o) => { if (o.isMesh && o.geometry !== sph) o.geometry.dispose(); });
+    this.root.clear();
     const rig = this.rig = pivot(this.root, [0, 0, 0]);
-
-    // 몸
     this.body = pivot(rig, [0, 0.6, 0]);
-    part(this.body, sph, toon({ map: quiltTexture() }), [0, 0, 0], [0.43, 0.46, 0.39]);
-    part(this.body, sph, CREAM, [0, -0.03, 0.13], [0.29, 0.34, 0.29]);
-    // 목도리
-    part(this.body, new THREE.TorusGeometry(0.29, 0.085, 10, 24), CORAL, [0, 0.35, 0.01], 1, [Math.PI / 2, 0, 0]);
-    this.scarf = pivot(this.body, [0.2, 0.33, 0.24]);
-    part(this.scarf, new THREE.CapsuleGeometry(0.065, 0.24, 4, 8), CORAL, [0.02, -0.15, 0.04], [1.1, 1, 0.55], [0, 0, 0.15]);
-    // 나뭇잎 꼬리
-    this.tail = pivot(this.body, [0, -0.18, -0.34]);
-    const leaf = new THREE.Shape();
-    leaf.moveTo(0, 0);
-    leaf.bezierCurveTo(0.34, 0.12, 0.34, 0.5, 0, 0.82);
-    leaf.bezierCurveTo(-0.34, 0.5, -0.34, 0.12, 0, 0);
-    const lg = new THREE.ExtrudeGeometry(leaf, { depth: 0.05, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 12 });
-    part(this.tail, lg, '#7fb98a', [0, 0, -0.03]);
-    part(this.tail, new THREE.CapsuleGeometry(0.018, 0.55, 3, 6), CREAM, [0, 0.38, -0.05]);
-    part(this.tail, new THREE.CapsuleGeometry(0.018, 0.55, 3, 6), CREAM, [0, 0.38, 0.055]);
-    // 배낭과 돌돌 만 담요
-    const bag = this.bag = pivot(this.body, [0, 0.1, -0.4]);
-    part(bag, sph, '#e2b04e', [0, 0, 0], [0.27, 0.27, 0.16]);
-    part(bag, sph, '#c9923a', [0, -0.07, -0.11], [0.17, 0.13, 0.08]);
-    part(bag, new THREE.CapsuleGeometry(0.085, 0.36, 5, 12), '#7cc2ac', [0, 0.27, 0], 1, [0, 0, Math.PI / 2]);
-
-    // 머리
     const head = this.head = pivot(rig, [0, 1.2, 0]);
-    part(head, sph, BLUE, [0, 0, 0], [0.52, 0.44, 0.46]);
-    part(head, sph, CREAM, [0, -0.13, 0.31], [0.21, 0.145, 0.17]);
-    part(head, sph, '#e0705d', [0, -0.06, 0.475], [0.05, 0.036, 0.03]);
-    part(head, new THREE.TorusGeometry(0.05, 0.011, 6, 12, Math.PI), INK, [0, -0.135, 0.472], 1, [0.15, 0, Math.PI]);
-    this.eyes = [-1, 1].map((s) => {
-      const e = pivot(head, [s * 0.2, 0.035, 0.405]);
-      e.rotation.y = s * 0.36;
-      part(e, sph, INK, [0, 0, 0], [0.055, 0.075, 0.03]);
-      part(e, sph, new THREE.MeshBasicMaterial({ color: '#fff' }), [0.016, 0.028, 0.024], 0.018);
-      return e;
-    });
-    for (const s of [-1, 1]) part(head, sph, CORAL, [s * 0.335, -0.085, 0.315], [0.075, 0.045, 0.03], [0, s * 0.75, 0]);
-    for (const [x, r, h] of [[-0.07, 0.45, 0.15], [0.01, 0, 0.21], [0.09, -0.45, 0.14]]) part(head, new THREE.ConeGeometry(0.05, h, 7), CREAM, [x, 0.45, 0.06], 1, [0.2, 0, r]);
-    this.ears = [-1, 1].map((s) => {
-      const e = pivot(head, [s * 0.36, 0.27, -0.04]);
-      part(e, sph, DEEP, [s * 0.09, -0.24, 0], [0.13, 0.34, 0.08], [0, 0, s * 0.28]);
-      part(e, sph, CORAL, [s * 0.165, -0.47, 0.005], [0.118, 0.135, 0.083], [0, 0, s * 0.28]);
-      e.userData = { s, a: 0, v: 0 };
-      return e;
-    });
-
-    // 팔다리
-    this.arms = [-1, 1].map((s) => {
-      const a = pivot(rig, [s * 0.36, 0.83, 0.03]);
-      part(a, new THREE.CapsuleGeometry(0.085, 0.22, 5, 10), BLUE, [s * 0.05, -0.16, 0], 1, [0, 0, s * 0.3]);
-      part(a, sph, CREAM, [s * 0.1, -0.33, 0], 0.095);
-      return a;
-    });
-    this.legs = [-1, 1].map((s) => {
-      const l = pivot(rig, [s * 0.19, 0.3, 0]);
-      part(l, new THREE.CapsuleGeometry(0.11, 0.1, 5, 10), DEEP, [0, -0.09, 0]);
-      part(l, sph, CREAM, [0, -0.235, 0.05], [0.125, 0.07, 0.17]);
-      return l;
-    });
+    Object.assign(this, this.look.build(rig, this.body, head));
 
     // 손에 드는 것: 수첩, 활공용 큰 잎
-    this.book = pivot(rig, [0, 0.8, 0.5]);
+    this.book = pivot(rig, [0, 0.8, 0.53]);
     part(this.book, new THREE.BoxGeometry(0.36, 0.26, 0.035), '#c86452', [0, 0, 0]);
     part(this.book, new THREE.BoxGeometry(0.32, 0.23, 0.02), '#fffaf0', [0, 0.005, -0.022]);
     this.book.rotation.x = 0.75;
-    this.pen = pivot(rig, [0.1, 0.9, 0.44]);
+    this.pen = pivot(rig, [0.1, 0.9, 0.47]);
     part(this.pen, new THREE.CylinderGeometry(0.014, 0.014, 0.26, 6), '#e2b04e', [0, 0.09, 0], 1, [0.3, 0, -0.5]);
     this.leaf = pivot(rig, [0, 1.95, 0]);
     part(this.leaf, new THREE.SphereGeometry(1, 20, 8, 0, 6.2832, 0, 1.25), toon({ color: '#74b26c', side: THREE.DoubleSide }), [0, -0.12, 0], [1.05, 0.42, 1.2]);
     part(this.leaf, new THREE.CylinderGeometry(0.03, 0.035, 0.85, 6), '#a9d07c', [0, -0.2, 0]);
 
     // 수첩을 다 채우면 쓰는 화관
-    this.crown = pivot(head, [0, 0.36, 0]);
+    this.crown = pivot(head, [0, this.look.crownY, 0]);
     part(this.crown, new THREE.TorusGeometry(0.29, 0.035, 8, 24), '#6fa556', [0, 0, 0], 1, [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; part(this.crown, sph, ['#fbd0d6', '#fbdc74', '#ffffff'][i % 3], [Math.cos(a) * 0.3, 0.03, Math.sin(a) * 0.3], [0.065, 0.05, 0.065]); }
-    this.crown.visible = false;
-
-    this.phase = 0; this.squash = 0; this.squashV = 0; this.blink = 2; this.sit = 0; this.swim = 0; this.glide = 0; this.write = 0; this.t = 0;
-    this.lastYaw = 0; this.gait = 0; this.foot = 1; this.lean = 0; this.push = 0; this.lastSpeed = 0;
+    this.crown.visible = this.crowned;
   }
+  setCrown(on) { this.crowned = this.crown.visible = on; }
 
   land(speed) { this.squashV -= clamp(speed * 0.35, 0, 4.5); }
 
@@ -192,11 +103,14 @@ export class Nubi {
       const u = e.userData, lift = clamp(-s.vy * 0.075, -0.35, 1.5) * (s.grounded ? 0 : 1) + run * 0.34 + bob * 2.2 + clamp(turn * u.s * -0.03, -0.3, 0.3);
       u.v += ((lift - u.a) * 95 - u.v * 9) * dt;
       u.a = clamp(u.a + u.v * dt, -0.5, 1.8);
-      e.rotation.z = u.s * (u.a + Math.sin(t * 1.4 + u.s) * 0.025);
-      e.rotation.x = -run * 0.35;
+      e.rotation.z = u.s * (u.a * u.flex + Math.sin(t * 1.4 + u.s) * 0.025);
+      e.rotation.x = -run * 0.35 - this.write * 0.1;
     }
     this.tail.rotation.x = -0.75 + run * 0.2 + this.sit * 0.35;
-    this.tail.rotation.z = Math.sin(t * (moving ? 9 : 2.6)) * (0.14 + run * 0.16);
+    // 꼬리는 신날수록 빨리 흔든다
+    const wag = this.look.wag;
+    this.wagT = (this.wagT ?? 0) + dt * (2.6 + this.gait * 6.4 + this.write * 6) * Math.sqrt(wag);
+    this.tail.rotation.z = Math.sin(this.wagT) * (0.16 + run * 0.14 + this.write * 0.12) * Math.min(wag, 1.6);
     this.scarf.rotation.x = -run * 0.9 + Math.sin(t * 7) * 0.12 * run;
 
     this.blink -= dt;

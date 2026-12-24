@@ -2,7 +2,7 @@
 
 /** 평평하게 다듬을 장소들: x, z, 높이 h, 반지름 r */
 export const PLACES = {
-  home:      { name: '누비네 언덕집', x: 0,    z: 0,    h: 4.5, r: 19 },
+  home:      { name: '언덕 위의 집', x: 0,    z: 0,    h: 4.5, r: 19 },
   windmill:  { name: '바람개비 언덕', x: -125, z: 30,   h: 17,  r: 12 },
   lake:      { name: '거울 연못',     x: 95,   z: -40,  h: 2,   r: 44, zone: 52 },
   flowers:   { name: '한숨 꽃밭',     x: -70,  z: 112,  h: 5.5, r: 27 },
@@ -72,7 +72,7 @@ export const SUBJECTS = [
     hint: '제일 높은 곳에서 섬을 지키고 있어요.',
     note: '여기까지 올라온 건 우리 둘뿐이다. 추워 보여서 목도리를 빌려줄까 했는데, 이미 하고 있었다.' },
   { id: 'snail', name: '집을 멘 달팽이', live: true, lift: 0.25, radius: 3.6, shot: 2.4,
-    hint: '누비네 집 뒤편, 느린 발자국을 찾아보세요.',
+    hint: '언덕 위의 집 뒤편, 느린 발자국을 찾아보세요.',
     note: '아침에 봤는데 저녁에도 거의 같은 자리다. 그래도 달팽이는 이미 집에 와 있다. 부럽다.' },
   { id: 'fireflies', name: '반딧불 마을', at: [-62, -52], lift: 1.5, radius: 11, shot: 6, when: 'night',
     hint: '밤이 되면 집 북서쪽 풀숲에 불이 켜져요.',

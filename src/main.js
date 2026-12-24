@@ -6,7 +6,8 @@ import { Nature, Colliders } from './nature.js';
 import { Props } from './props.js';
 import { Critters } from './critters.js';
 import { Sky } from './sky.js';
-import { Nubi } from './nubi.js';
+import { Hero } from './hero.js';
+import { LOOKS } from './looks.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Journal, loadSave, writeSave, clearSave } from './journal.js';
@@ -14,6 +15,32 @@ import { Journal, loadSave, writeSave, clearSave } from './journal.js';
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
 const HOURS_PER_SEC = 24 / (14 * 60); // 하루 = 현실 14분
+
+/** 선택 화면에 쓸 얼굴 사진을 실제 모델로 찍는다. */
+function takePortraits(renderer) {
+  const out = {}, size = 220, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
+  const sun = new THREE.DirectionalLight('#fff3dc', 2.3);
+  sun.position.set(2, 4, 5);
+  scene.add(sun, new THREE.HemisphereLight('#ffffff', '#d8cdb8', 1.7));
+  cam.position.set(1.15, 1.55, 3.7);
+  cam.lookAt(0, 1.02, 0);
+  renderer.setPixelRatio(1);
+  renderer.setSize(size, size, false);
+  for (const [id, look] of Object.entries(LOOKS)) {
+    const h = new Hero(id);
+    scene.background = new THREE.Color(look.bg);
+    h.blink = 9;
+    h.update(0.016, { speed: 0, vy: 0, yaw: 0, grounded: true });
+    scene.add(h.root);
+    renderer.render(scene, cam);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    cv.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size);
+    out[id] = cv.toDataURL('image/png');
+    scene.remove(h.root);
+  }
+  return out;
+}
 
 async function boot() {
   const canvas = $('view');
@@ -41,8 +68,10 @@ async function boot() {
   const critters = new Critters(terrain, colliders);
   scene.add(critters.group);
   const sky = new Sky(scene, terrain);
-  const nubi = new Nubi();
-  scene.add(nubi.root);
+  await say('친구들을 부르는 중…');
+  const portraits = takePortraits(renderer);
+  const hero = new Hero(loadSave().look);
+  scene.add(hero.root);
 
   const save = loadSave();
   const state = {
@@ -58,9 +87,9 @@ async function boot() {
   const journal = new Journal(save.entries ?? {}, {
     onToggle: (open) => { state.paused = open; input.reset(); if (open) sound.page(); },
   });
-  const persist = () => writeSave({ hour: state.hour, day: state.day, pos: state.pos.toArray(), muted: sound.muted, entries: journal.entries });
+  const persist = () => writeSave({ hour: state.hour, day: state.day, pos: state.pos.toArray(), muted: sound.muted, look: hero.id, entries: journal.entries });
   const complete = () => journal.count === SUBJECTS.length;
-  nubi.crown.visible = complete();
+  hero.setCrown(complete());
 
   // ── 관찰 대상 위 반짝이 ───────────────────────────
   const markGeo = new THREE.OctahedronGeometry(0.16).scale(0.7, 1.25, 0.7);
@@ -198,11 +227,37 @@ async function boot() {
     setCount();
     sound.found();
     if (first && complete()) {
-      nubi.crown.visible = true;
-      toast('수첩을 다 채웠다!', '섬의 모든 것이 누비에게 화관을 씌워 주었어요. 이제 천천히 산책만 해도 좋아요.', photo);
+      hero.setCrown(true);
+      toast('수첩을 다 채웠다!', '섬의 모든 것이 화관을 씌워 주었어요. 이제 천천히 산책만 해도 좋아요.', photo);
     } else toast(first ? `「${t.name}」 기록 완료` : `「${t.name}」 다시 기록`, t.note, photo);
     persist();
   }
+
+  // ── 캐릭터 고르기 ───────────────────────────
+  const pickers = [$('cast'), $('cast-play')];
+  function pickLook(id) {
+    if (id !== hero.id) { hero.wear(id); hero.land(6); sound.jump(); if (state.playing) puff(8, 1.4); }
+    $('hero-name').textContent = hero.look.name;
+    for (const box of pickers) for (const r of box.querySelectorAll('input')) r.checked = r.value === hero.id;
+    if (state.playing) persist();
+  }
+  for (const box of pickers) {
+    for (const [id, look] of Object.entries(LOOKS)) {
+      const label = document.createElement('label'), radio = document.createElement('input'), img = document.createElement('img'), name = document.createElement('strong'), line = document.createElement('small');
+      radio.type = 'radio'; radio.name = box.id; radio.value = id;
+      radio.addEventListener('change', () => pickLook(id));
+      img.src = portraits[id]; img.alt = ''; name.textContent = look.name; line.textContent = look.line;
+      label.append(radio, img, name, line);
+      box.append(label);
+    }
+  }
+  pickLook(hero.id);
+  const friends = $('friends');
+  $('btn-friends').addEventListener('click', () => { friends.showModal(); state.paused = true; input.reset(); });
+  const resume = () => { state.paused = false; input.reset(); $('btn-friends').blur(); };
+  $('friends-close').addEventListener('click', () => { friends.close(); resume(); });
+  friends.addEventListener('click', (e) => { if (e.target === friends) { friends.close(); resume(); } });
+  friends.addEventListener('close', resume);
 
   // ── 버튼과 단축키 ───────────────────────────
   $('btn-journal').addEventListener('click', () => journal.open());
@@ -221,7 +276,7 @@ async function boot() {
     state.playing = input.enabled = true;
     sound.start();
     $('start').blur();
-    setTimeout(() => toast('누비의 하루가 시작됐어요', coarse ? '왼쪽을 밀어 걷고, 오른쪽을 밀어 둘러보세요.' : 'WASD로 걷고, 드래그로 둘러보세요. 반짝이는 것에 다가가 보세요.'), 700);
+    setTimeout(() => toast(`${hero.look.name}의 하루가 시작됐어요`, coarse ? '왼쪽을 밀어 걷고, 오른쪽을 밀어 둘러보세요.' : 'WASD로 걷고, 드래그로 둘러보세요. 반짝이는 것에 다가가 보세요.'), 700);
   });
 
   function resize() {
@@ -232,6 +287,7 @@ async function boot() {
     camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
+  renderer.setPixelRatio(ratio);
   resize();
   addEventListener('pagehide', () => state.playing && persist());
   setInterval(() => state.playing && !state.paused && persist(), 15000);
@@ -314,7 +370,7 @@ async function boot() {
         v.y = Math.max(v.y, -26);
         p.y += v.y * dt;
         if (p.y <= floor) {
-          if (wasAir && v.y < -4) { nubi.land(-v.y); sound.land(); puff(7, 1.5); }
+          if (wasAir && v.y < -4) { hero.land(-v.y); sound.land(); puff(7, 1.5); }
           p.y = floor; v.y = 0; state.grounded = true; state.glide = false;
         }
       }
@@ -412,6 +468,7 @@ async function boot() {
       if (input.hit('KeyE')) observe();
       if (input.hit('KeyJ') || input.hit('Tab')) journal.open();
       if (input.hit('KeyM')) toggleMap();
+      if (input.hit('KeyC')) $('btn-friends').click();
       if (input.hit('KeyF') && state.grounded) state.sit = !state.sit;
       simulate(dt);
       state.hour += dt * HOURS_PER_SEC * (state.sit ? 14 : 1);
@@ -420,9 +477,9 @@ async function boot() {
       state.subject = nearestTarget();
     }
     if (go) {
-      nubi.root.position.copy(state.view);
-      nubi.root.rotation.y = state.viewYaw;
-      const stepped = nubi.update(dt, { ...state, yaw: state.viewYaw, vy: state.vel.y, calm: calm.matches, write: state.observing > 0 });
+      hero.root.position.copy(state.view);
+      hero.root.rotation.y = state.viewYaw;
+      const stepped = hero.update(dt, { ...state, yaw: state.viewYaw, vy: state.vel.y, calm: calm.matches, write: state.observing > 0 });
       if (stepped) { sound.footstep(false); if (state.speed > 6.5) puff(1, 0.4); }
       critters.update(dt, time, state.pos, sky.night);
       props.update(dt, time, sky.night);
@@ -493,7 +550,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky };
 }
 
 boot().catch((e) => {
