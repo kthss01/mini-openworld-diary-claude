@@ -113,7 +113,7 @@ async function boot() {
   if (cars) scene.add(cars.group);
   const walkers = new Friends(cars); // 함께 걷는 사람들
   scene.add(walkers.group);
-  critters.traffic?.meet({ cars, walkers, blocks }); // 스스로 달리는 차가 피할 것들
+  critters.traffic?.meet?.({ cars, walkers, blocks }); // 스스로 달리는 차가 피할 것들
   const above = new THREE.Group(), bubble = new Bubble(above); // 내 머리 위 말풍선
   scene.add(above);
 
