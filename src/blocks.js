@@ -145,6 +145,7 @@ export class Blocks {
       if (Math.hypot(dx, dz) < 0.34 && lo < p.y + 1.5 && hi > p.y + 0.1) return '누가 서 있는 자리예요';
     }
     if (this.colliders.touches(b.x, b.z, lo)) return '나무나 물건이 있는 자리예요';
+    for (const d of this.props.doors ?? []) if (Math.hypot(d.x - b.x - 0.5, d.z - b.z - 0.5) < 1.5 && lo < this.terrain.heightAt(d.x, d.z) + 3) return '문 앞은 비워 두어야 해요';
     const g = this.ground(b.x, b.z, KINDS[b.k].h);
     if (hi <= this.terrain.heightAt(b.x + 0.5, b.z + 0.5)) return '땅속에는 놓을 수 없어요';
     if (b.y <= g) return null;

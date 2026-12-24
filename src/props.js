@@ -14,6 +14,7 @@ export class Props {
     this.col = colliders;
     this.group = new THREE.Group();
     this.platforms = []; // 올라설 수 있는 사각 바닥 {x,z,w,d,yaw,top}
+    this.doors = []; // 들어갈 수 있는 문 {id,name,x,z,yaw,room}. x,z는 문 앞에 서는 자리, yaw는 문을 바라보는 방향
     this.glow = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
     this.#home(); this.#windmill(); this.#dock(); this.#oldTree(); this.#mushrooms();
     this.#stones(); this.#peak(); this.#telescope(); this.#meadow(); this.#camp(); this.#lighthouse(); this.#beach();
@@ -26,6 +27,10 @@ export class Props {
     m.castShadow = m.receiveShadow = true;
     this.group.add(m);
     return m;
+  }
+  /** 건물 가운데(x, z)에서 yaw 쪽으로 난 문. far: 가운데에서 문 앞에 서는 자리까지의 거리 */
+  #door(id, name, x, z, yaw, far, room = id) {
+    this.doors.push({ id, name, x: x + Math.sin(yaw) * far, z: z + Math.cos(yaw) * far, yaw: yaw + Math.PI, room });
   }
   #lit(geo, parent, p, r = [0, 0, 0]) {
     const m = new THREE.Mesh(geo, this.glow);
@@ -55,6 +60,7 @@ export class Props {
       ...[[-2.7, 3.2], [2.7, 3.2]].flatMap(([a, b]) => [paint(cyl(0.38, 0.28, 0.5, 10), '#cf7d5c', { p: [a, 0.25, b] }), paint(ball(1), '#5f9a55', { p: [a, 0.7, b], s: 0.42, top: '#a7d277' }), paint(ball(1), '#f2a7b6', { p: [a + 0.15, 0.98, b + 0.2], s: 0.12 }), paint(ball(1), '#fbdc74', { p: [a - 0.2, 0.9, b + 0.22], s: 0.1 })]),
     ], x, z, 0.12);
     this.col.add(x, z, 3.5);
+    this.#door('home', '언덕 위의 집', x, z, 0.12, 4.3);
     for (const s of [-1, 1]) this.#lit(new THREE.CircleGeometry(0.46, 16), house, [s * 2.21, 1.7, 2.4], [0, s * 0.75, 0]);
 
     // 굴뚝 연기
@@ -121,6 +127,7 @@ export class Props {
     this.blades.position.set(0, 6.9, 2.95);
     body.add(this.blades);
     this.col.add(x, z, 3);
+    this.#door('windmill', '느림보 풍차', x, z, yaw, 3.8);
     this.#bench(x + 7, z + 3, -2.1);
   }
 
@@ -272,6 +279,7 @@ export class Props {
     const body = this.#place(parts, x, z, -1.2);
     this.#lit(new THREE.SphereGeometry(0.62, 14, 10), body, [0, 13, 0]);
     this.col.add(x, z, 2.8);
+    this.#door('lighthouse', '끝자락 등대', x, z, -1.2, 3.6);
     const g = cyl(4.5, 0.4, 60, 16).translate(0, 30, 0).rotateX(Math.PI / 2);
     this.beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffe9ae', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
     this.beam.position.set(x, PLACES.lighthouse.h + 13, z);
