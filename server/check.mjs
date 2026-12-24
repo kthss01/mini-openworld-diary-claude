@@ -1,9 +1,12 @@
 // 방 서버 시험: 다른 창에서 npm run dev를 켜 두고  node check.mjs
+// 배포한 서버 시험: node check.mjs https://….workers.dev https://게임주소
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
 
-const BASE = 'http://127.0.0.1:8787', V = 3, head = { origin: 'http://localhost:5190', 'content-type': 'application/json' };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const [, , BASE = 'http://127.0.0.1:8787', FROM = 'http://localhost:5190'] = process.argv, FAR = BASE.startsWith('https');
+const V = 3, head = { origin: FROM, 'content-type': 'application/json' };
+const wait = (ms) => new Promise((r) => setTimeout(r, FAR ? ms + 600 : ms));
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = async (path, body, headers = head) => { const r = await fetch(BASE + path, { headers, ...(body !== undefined && { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }) }); return { status: r.status, d: await r.json().catch(() => null) }; };
 const enter = (code, v = V, origin = head.origin) => new Promise((ok) => {
   const ws = new WebSocket(`${BASE.replace('http', 'ws')}/rooms/${code}/ws?v=${v}`, { origin }), p = { ws, got: [], id: null, why: null };
@@ -54,9 +57,9 @@ P[0].ws.send('ping'); await wait(100); assert.ok(P[0].pong); pass('핑');
 const late = [], state = (t) => ['state', [t, -12.34, 3.15, -14.22, 1.23, 4.6, 0, 1, 0, 0]];
 P.forEach((p) => { p.got.length = 0; p.ws.on('message', (m) => { const d = JSON.parse(m); if (d[1] === 'state') late.push(performance.now() - d[2][0]); }); });
 const each = 100;
-for (let i = 0; i < each; i++) { for (const p of P) p.send(...state(performance.now())); await wait(50); }
+for (let i = 0; i < each; i++) { for (const p of P) p.send(...state(performance.now())); await nap(50); }
 await wait(300); late.sort((x, y) => x - y);
-assert.equal(late.length, each * 8 * 7); pass(`8명이 계속 움직이기: ${late.length}개 모두 도착, 가운데 ${late[late.length >> 1].toFixed(1)}ms, 상위 1% ${late[Math.floor(late.length * 0.99)].toFixed(1)}ms (이 PC 안)`);
+assert.equal(late.length, each * 8 * 7); pass(`8명이 계속 움직이기: ${late.length}개 모두 도착, 가운데 ${late[late.length >> 1].toFixed(1)}ms, 상위 1% ${late[Math.floor(late.length * 0.99)].toFixed(1)}ms (보내고 돌아오기까지)`);
 
 // 나가기
 P[7].ws.close(); await wait(200); assert.equal(P[0].of('out').length, 1); assert.equal(P[0].of('out')[0][0], P[7].id);

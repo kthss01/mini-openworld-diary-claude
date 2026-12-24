@@ -104,9 +104,9 @@ npx wrangler login
 npm run deploy
 ```
 
-배포가 끝나면 나오는 `https://….workers.dev` 주소를 `src/net-room.js`의 `LIVE`에 적고 `main`에 푸시합니다. 비워 두면 링크 방식만 보입니다. 게임 주소가 바뀌면 `server/wrangler.jsonc`의 `ORIGINS`도 바꿉니다.
+배포가 끝나면 나오는 `https://….workers.dev` 주소를 `src/net-room.js`의 `LIVE`에 적고 `main`에 푸시합니다 (지금 주소는 이미 적혀 있어, 서버를 고쳤을 때는 다시 배포만 하면 됩니다). 비워 두면 링크 방식만 보입니다. 게임 주소가 바뀌면 `server/wrangler.jsonc`의 `ORIGINS`도 바꿉니다.
 
-이 PC에서 시험하기: `server`에서 `npm run dev`를 켜고, http://localhost:5173/?server=8787 을 엽니다. `npm run check`는 서버 시험, `node crowd.mjs 방코드 7`은 돌아다니는 시험용 친구 7명입니다.
+이 PC에서 시험하기: `server`에서 `npm run dev`를 켜고, http://localhost:5173/?server=8787 을 엽니다. `npm run check`는 서버 시험(배포한 서버는 `node check.mjs 서버주소 게임주소`), `node crowd.mjs 방코드 7`은 돌아다니는 시험용 친구 7명입니다.
 
 ## 파일 안내
 

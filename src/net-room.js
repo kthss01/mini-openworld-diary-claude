@@ -2,7 +2,7 @@
 import { VERSION } from './net.js';
 
 /** 배포한 방 서버의 주소. 비워 두면 방 목록 없이 링크로만 만난다(P2P). */
-const LIVE = '';
+const LIVE = 'https://field-notes.field-notes-rooms.workers.dev';
 const here = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 /** 내 PC에서 시험할 때는 ?server=8787처럼 포트만 적는다 */
 const port = here ? new URLSearchParams(location.search).get('server') : null;
