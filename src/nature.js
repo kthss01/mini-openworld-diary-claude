@@ -95,7 +95,7 @@ const flowerGeo = (petal, tip, n) => merge([
 ]);
 
 const CELL = 68;
-class Scatter {
+export class Scatter {
   constructor(geo, mat, far, shadow) {
     const [near, low] = Array.isArray(geo) ? geo : [geo, geo];
     Object.assign(this, { near, low, mat, far, shadow, cells: new Map(), meshes: [] });
@@ -132,13 +132,25 @@ class Scatter {
 
 /** 원형 충돌체 모음 (칸별로 나눠 빠르게 찾는다) */
 export class Colliders {
-  constructor() { this.map = new Map(); this.big = []; /* 카메라도 막는 큰 건물 */ }
+  constructor() { this.map = new Map(); this.big = []; /* 카메라도 막는 큰 건물 */ this.live = []; /* 자동차처럼 움직이는 원 */ }
   add(x, z, r, top = 99) {
     if (r >= 2.4 && top === 99) this.big.push({ x, z, r });
-    for (let i = Math.floor((x - r) / 12); i <= Math.floor((x + r) / 12); i++) for (let j = Math.floor((z - r) / 12); j <= Math.floor((z + r) / 12); j++) {
+    this.#put({ x, z, r, top }, r, r);
+  }
+  /**
+   * 사각형 벽. w는 yaw로 돌리기 전의 x 폭, d는 z 폭. y가 low..top 사이일 때만 막는다.
+   * tall(건물 꼭대기의 y)을 주면 그 높이까지 카메라도 막는다.
+   */
+  addBox(x, z, w, d, yaw = 0, { top = 99, low = -99, tall = null } = {}) {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), c = { x, z, hw: w / 2, hd: d / 2, cs, sn, top, low, tall };
+    if (tall !== null) this.big.push(c);
+    this.#put(c, Math.abs(cs) * c.hw + Math.abs(sn) * c.hd, Math.abs(sn) * c.hw + Math.abs(cs) * c.hd);
+  }
+  #put(c, rx, rz) {
+    for (let i = Math.floor((c.x - rx) / 12); i <= Math.floor((c.x + rx) / 12); i++) for (let j = Math.floor((c.z - rz) / 12); j <= Math.floor((c.z + rz) / 12); j++) {
       const k = i * 1000 + j;
       if (!this.map.has(k)) this.map.set(k, []);
-      this.map.get(k).push({ x, z, r, top });
+      this.map.get(k).push(c);
     }
   }
   resolve(pos, radius) {
@@ -146,15 +158,36 @@ export class Colliders {
     for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
       for (const c of this.map.get(i * 1000 + j) ?? []) {
         if (pos.y > c.top) continue;
+        if (c.hw) { if (pos.y >= c.low) pushOut(c, pos, radius); continue; }
         const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), m = c.r + radius;
         if (d < m && d > 1e-4) { pos.x = c.x + (dx / d) * m; pos.z = c.z + (dz / d) * m; }
       }
     }
+    for (const c of this.live) {
+      if (c.off || Math.abs(pos.y - c.y) > 2) continue;
+      const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), m = c.r + radius;
+      if (d < m && d > 1e-4) { pos.x = c.x + (dx / d) * m; pos.z = c.z + (dz / d) * m; }
+    }
   }
+}
+/** 사각형 밖으로 밀어낸다. 안쪽에 들어와 있으면 가장 가까운 면으로. */
+function pushOut(c, pos, radius) {
+  const dx = pos.x - c.x, dz = pos.z - c.z;
+  let x = dx * c.cs - dz * c.sn, z = dx * c.sn + dz * c.cs;
+  const ex = Math.abs(x) - c.hw, ez = Math.abs(z) - c.hd;
+  if (ex >= radius || ez >= radius) return;
+  if (ex > 0 && ez > 0) {
+    const d = Math.hypot(ex, ez);
+    if (d >= radius) return;
+    x += Math.sign(x) * (ex / d) * (radius - d); z += Math.sign(z) * (ez / d) * (radius - d);
+  } else if (ex > ez) x = (x < 0 ? -1 : 1) * (c.hw + radius);
+  else z = (z < 0 ? -1 : 1) * (c.hd + radius);
+  pos.x = c.x + x * c.cs + z * c.sn; pos.z = c.z - x * c.sn + z * c.cs;
 }
 
 export class Nature {
-  constructor(terrain, colliders) {
+  /** plant(sets, terrain, colliders): 숲 대신 다른 배경에 심을 때 */
+  constructor(terrain, colliders, plant = null) {
     this.terrain = terrain;
     this.group = new THREE.Group();
     const leaf = windy(toon({ vertexColors: true }), { amount: 0.02, base: 1.2 });
@@ -168,6 +201,8 @@ export class Nature {
       f0: new Scatter(flowerGeo('#f7f3ea', '#ffffff', 7), soft, 80, false), f1: new Scatter(flowerGeo('#f2a7b6', '#fbd0d6', 5), soft, 80, false),
       f2: new Scatter(flowerGeo('#f4b942', '#fbdc74', 6), soft, 80, false), f3: new Scatter(flowerGeo('#8f8fdc', '#bcbcf2', 5), soft, 80, false),
     };
+
+    if (plant) { plant(S, terrain, colliders); for (const s of Object.values(S)) s.build(this.group); this.#initGrass(); return; }
 
     const r = rng(20261224), T = terrain, fl = PLACES.flowers, home = PLACES.home;
     for (let gx = -300; gx < 300; gx += 6.5) for (let gz = -300; gz < 300; gz += 6.5) {

@@ -1,8 +1,12 @@
-import { SUBJECTS } from './data.js';
+import { SUBJECTS, ALL_SUBJECTS } from './data.js';
+import { MAP } from './maps.js';
 
 const KEY = 'nubi-field-notes-v1';
 export const loadSave = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-export const writeSave = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 공간이 없거나 막혀 있으면 저장 없이 계속 */ } };
+/** 위치는 배경마다 따로 적는다. 숲은 예전부터 쓰던 이름 그대로. */
+export const POS = MAP === 'forest' ? 'pos' : `pos_${MAP}`;
+// 다른 배경의 위치가 지워지지 않게, 있던 내용 위에 덧쓴다
+export const writeSave = (s) => { try { localStorage.setItem(KEY, JSON.stringify({ ...loadSave(), ...s })); } catch { /* 저장 공간이 없거나 막혀 있으면 저장 없이 계속 */ } };
 export const clearSave = () => { try { localStorage.removeItem(KEY); } catch { /* 무시 */ } };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -19,7 +23,10 @@ export class Journal {
     this.dialog.addEventListener('close', () => onToggle(false));
     this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.close(); });
   }
-  get count() { return Object.keys(this.entries).length; }
+  /** 지금 배경에서 기록한 수 */
+  get count() { return SUBJECTS.filter((s) => this.has(s.id)).length; }
+  /** 어느 배경이든 하나를 다 채웠는가 */
+  get crowned() { return ALL_SUBJECTS.some((all) => all.every((s) => this.has(s.id))); }
   has(id) { return id in this.entries; }
   add(id, entry) { this.entries[id] = entry; this.selected = id; }
 

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp, smoothstep, spring, wrapAngle } from './util.js';
-import { SUBJECTS, PLACES, isNight, timeLabel } from './data.js';
+import { MAP, MAPS, MAP_TAG, mapFromUrl } from './maps.js';
+import { mountMapPicker } from './map-picker.js';
+import { SUBJECTS, PLACES, START, ELSEWHERE, isNight, timeLabel } from './data.js';
 import { Terrain, SIZE, HALF } from './terrain.js';
 import { Nature, Colliders } from './nature.js';
 import { Props } from './props.js';
@@ -12,7 +14,7 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Friends } from './friends.js';
 import * as net from './net.js';
-import { Journal, loadSave, writeSave, clearSave } from './journal.js';
+import { Journal, loadSave, writeSave, clearSave, POS } from './journal.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
@@ -58,16 +60,18 @@ async function boot() {
   const say = async (t) => { $('loading').textContent = t; await new Promise((r) => setTimeout(r, 20)); };
 
   await say('섬을 빚는 중…');
-  const terrain = new Terrain();
+  // 도시를 골랐을 때만 도시 파일을 불러온다
+  const city = MAP === 'city' ? { ...(await import('./city.js')), ...(await import('./city-critters.js')), ...(await import('./city-data.js')), ...(await import('./car.js')) } : null;
+  const terrain = city ? new city.CityTerrain() : new Terrain();
   const colliders = new Colliders();
   scene.add(terrain.group);
   await say('나무를 심는 중…');
-  const nature = new Nature(terrain, colliders);
+  const nature = new Nature(terrain, colliders, city?.plantCity);
   scene.add(nature.group);
   await say('집을 짓는 중…');
-  const props = new Props(terrain, colliders);
+  const props = city ? new city.CityProps(terrain, colliders) : new Props(terrain, colliders);
   scene.add(props.group);
-  const critters = new Critters(terrain, colliders);
+  const critters = city ? new city.CityCritters(terrain) : new Critters(terrain, colliders);
   scene.add(critters.group);
   const sky = new Sky(scene, terrain);
   await say('친구들을 부르는 중…');
@@ -78,9 +82,9 @@ async function boot() {
   const save = loadSave();
   const state = {
     playing: false, paused: false, hour: save.hour ?? 9, day: save.day ?? 1,
-    pos: new THREE.Vector3(...(save.pos ?? [1.5, 4.5, 6])), vel: new THREE.Vector3(), yaw: 0.2, speed: 0,
+    pos: new THREE.Vector3(...(save[POS] ?? START)), vel: new THREE.Vector3(), yaw: 0.2, speed: 0,
     grounded: true, swim: false, glide: false, sit: false, observing: 0, subject: null, coyote: 0,
-    yawV: 0, viewYaw: 0.2, view: new THREE.Vector3(), lift: 0, top: 4.6, buffer: 0,
+    yawV: 0, viewYaw: 0.2, view: new THREE.Vector3(), lift: 0, top: 4.6, buffer: 0, ride: 0,
   };
   const cam = { yaw: 0.35, pitch: 0.24, dist: 7.5, want: 7.5, idle: 9, at: new THREE.Vector3(), atV: new THREE.Vector3(), toYaw: 0.35, toPitch: 0.24, room: 1, fov: 50, wide: 0 };
   state.view.copy(state.pos);
@@ -89,9 +93,11 @@ async function boot() {
   const journal = new Journal(save.entries ?? {}, {
     onToggle: (open) => { state.paused = open; input.reset(); if (open) sound.page(); },
   });
-  const persist = () => writeSave({ hour: state.hour, day: state.day, pos: state.pos.toArray(), muted: sound.muted, look: hero.id, entries: journal.entries });
+  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: state.pos.toArray(), muted: sound.muted, look: hero.id, entries: journal.entries });
   const complete = () => journal.count === SUBJECTS.length;
-  hero.setCrown(complete());
+  hero.setCrown(journal.crowned);
+  const cars = city && new city.Cars({ spots: city.CAR_SPOTS, terrain, props, colliders, state, input, cam, sound, hero });
+  if (cars) scene.add(cars.group);
   const walkers = new Friends(); // 함께 걷는 사람들
   scene.add(walkers.group);
 
@@ -199,6 +205,8 @@ async function boot() {
     }
     return best;
   };
+  /** E와 안내 버튼: 자동차를 먼저 보고, 아니면 관찰한다 */
+  const act = () => { if (!cars?.use()) observe(); };
   const observe = () => {
     if (state.observing > 0 || !state.subject || state.swim || !state.grounded) return;
     state.observing = 1.5;
@@ -210,7 +218,7 @@ async function boot() {
   const photoCam = new THREE.PerspectiveCamera(42, 4 / 3, 0.1, 1400);
   function takePhoto(t) {
     const c = new THREE.Vector3(t.p.x, t.p.y + t.lift, t.p.z);
-    const a = Math.atan2(state.pos.x - c.x, state.pos.z - c.z) + 0.35, d = t.shot ?? 4.5;
+    const a = t.face ?? Math.atan2(state.pos.x - c.x, state.pos.z - c.z) + 0.35, d = t.shot ?? 4.5;
     photoCam.position.set(c.x + Math.sin(a) * d, 0, c.z + Math.cos(a) * d);
     photoCam.position.y = Math.max(c.y + d * (t.tilt ?? 0.16), terrain.heightAt(photoCam.position.x, photoCam.position.z) + 0.6);
     photoCam.lookAt(c);
@@ -242,7 +250,7 @@ async function boot() {
     if (first && complete()) {
       hero.setCrown(true);
       party?.sayHello();
-      toast('수첩을 다 채웠다!', '섬의 모든 것이 화관을 씌워 주었어요. 이제 천천히 산책만 해도 좋아요.', photo);
+      toast('수첩을 다 채웠다!', `${MAPS[MAP].where}의 모든 것이 화관을 씌워 주었어요. 이제 천천히 산책만 해도 좋아요.`, photo);
     } else toast(first ? `「${t.name}」 기록 완료` : `「${t.name}」 다시 기록`, t.note, photo);
     persist();
   }
@@ -270,6 +278,7 @@ async function boot() {
   function visit(f) {
     const s = f.buf.at(-1);
     if (!s) return;
+    cars?.leave(true);
     state.pos.set(s.x + Math.sin(s.yaw) * 1.5, s.y + 0.5, s.z + Math.cos(s.yaw) * 1.5);
     colliders.resolve(state.pos, 0.36);
     if (Math.abs(floorAt() - s.y) > 1) state.pos.set(s.x, s.y + 0.5, s.z); // 다리나 절벽 끝이면 바로 그 자리에
@@ -297,14 +306,14 @@ async function boot() {
   async function joinParty(code, invited) {
     if (party || joining) leaveParty();
     const mine = (joining = {});
-    history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}`);
-    $('party-link').value = net.roomLink(code);
+    history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}${MAP_TAG}`);
+    $('party-link').value = net.roomLink(code) + MAP_TAG;
     partySay(invited ? '친구를 찾는 중이에요…' : '링크를 보내고 친구를 기다려요.');
     drawParty();
     const live = () => joining === mine || party?.owner === mine;
     try {
       const joined = await net.join(code, {
-        getHello: () => ({ v: 1, look: hero.id, crown: complete() }),
+        getHello: () => ({ v: 1, look: hero.id, crown: journal.crowned }),
         getState: () => ({ x: state.view.x, y: state.view.y, z: state.view.z, yaw: state.viewYaw, speed: state.paused ? 0 : state.speed, vy: state.vel.y, grounded: state.grounded, swim: state.swim, glide: state.glide, sit: state.sit, write: state.observing > 0 }),
         on: {
           hello(id, h) {
@@ -359,9 +368,11 @@ async function boot() {
   const shareLabel = coarse && navigator.share ? '링크 보내기' : '링크 복사';
   $('party-copy').textContent = shareLabel;
   // 이미 열어 둔 화면의 주소창에 초대 링크를 붙여 넣은 경우
-  addEventListener('hashchange', () => { const code = net.roomFromHash(); drawInvite(); if (code && state.playing) joinParty(code, true); });
+  addEventListener('hashchange', () => { if (mapFromUrl() !== MAP) { location.reload(); return; } const code = net.roomFromHash(); drawInvite(); if (code && state.playing) joinParty(code, true); });
+  const lockMap = mountMapPicker(() => { if (state.playing) persist(); else writeSave({ look: hero.id }); });
   const drawInvite = () => {
     const code = net.roomFromHash();
+    lockMap(!!code);
     $('invite').hidden = $('alone').hidden = !code;
     $('start').textContent = code ? '함께 산책하기' : journal.count ? '이어서 산책하기' : '산책 나가기';
   };
@@ -396,7 +407,7 @@ async function boot() {
   // ── 버튼과 단축키 ───────────────────────────
   $('btn-journal').addEventListener('click', () => journal.open());
   $('btn-sit').addEventListener('click', () => { state.sit = !state.sit; });
-  $('prompt').addEventListener('click', observe);
+  $('prompt').addEventListener('click', act);
   const setMute = () => { $('btn-sound').setAttribute('aria-pressed', !sound.muted); $('btn-sound').textContent = sound.muted ? '소리 꺼짐' : '소리 켜짐'; };
   $('btn-sound').addEventListener('click', () => { sound.toggle(); setMute(); persist(); });
   setMute();
@@ -429,6 +440,7 @@ async function boot() {
   setInterval(() => state.playing && !state.paused && persist(), 15000);
 
   // ── 플레이어 이동 ───────────────────────────
+  colliders.resolve(state.pos, 0.36); // 저장한 자리에 자동차 같은 것이 서 있을 때
   const floorAt = () => Math.max(terrain.heightAt(state.pos.x, state.pos.z), props.floorAt(state.pos.x, state.pos.z, state.pos.y));
   function move(dt) {
     const p = state.pos, v = state.vel;
@@ -523,7 +535,7 @@ async function boot() {
     rest += dt;
     while (rest >= TICK) {
       prev.p.copy(state.pos); prev.yaw = state.yaw; prev.lift = state.lift;
-      move(TICK);
+      if (state.ride) cars.drive(TICK); else move(TICK);
       rest -= TICK;
     }
     if (prev.p.distanceToSquared(state.pos) > 4) prev.p.copy(state.pos);
@@ -535,6 +547,18 @@ async function boot() {
 
   // ── 카메라 ───────────────────────────
   const eye = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** 사각형 건물에 처음 닿는 거리. 닿지 않으면 Infinity */
+  function boxHit(c, o, dx, dz) {
+    const ox = o.x - c.x, oz = o.z - c.z, lx = ox * c.cs - oz * c.sn, lz = ox * c.sn + oz * c.cs, vx = dx * c.cs - dz * c.sn, vz = dx * c.sn + dz * c.cs;
+    const m = Math.abs(lx) < c.hw + 0.3 && Math.abs(lz) < c.hd + 0.3 ? 0 : 0.3; // 벽에 붙어 섰을 때는 여유를 두지 않는다
+    let a = -Infinity, b = Infinity;
+    for (const [p, v, h] of [[lx, vx, c.hw + m], [lz, vz, c.hd + m]]) {
+      if (Math.abs(v) < 1e-6) { if (Math.abs(p) > h) return Infinity; continue; }
+      const t0 = (-h - p) / v, t1 = (h - p) / v;
+      a = Math.max(a, Math.min(t0, t1)); b = Math.min(b, Math.max(t0, t1));
+    }
+    return a > b || a < 0 ? Infinity : a;
+  }
   /** 카메라가 땅이나 큰 건물에 막히지 않고 뒤로 갈 수 있는 거리 */
   function clearance(max, sy, cy, cp, sp) {
     const at = cam.at, steps = 26;
@@ -547,6 +571,7 @@ async function boot() {
     }
     let d = max;
     for (const c of colliders.big) {
+      if (c.hw) { const q = boxHit(c, at, sy * cp, cy * cp); if (q < d && at.y + sp * q < c.tall) d = Math.max(1.5, q); continue; }
       const ox = c.x - at.x, oz = c.z - at.z, along = ox * sy + oz * cy, side2 = ox * ox + oz * oz - along * along, r = c.r + 0.35;
       if (along <= 0 || side2 >= r * r) continue;
       const q = (along - Math.sqrt(r * r - side2)) / Math.max(cp, 0.05);
@@ -564,7 +589,7 @@ async function boot() {
       cam.want = clamp(cam.want + l.zoom, 3.2, 19);
       cam.idle = l.x || l.y || input.dragging ? 0 : cam.idle + dt;
       // 직접 돌리지 않는 동안에는 걷는 방향의 뒤쪽으로 서서히 돌아간다 (카메라 쪽으로 걸어올 때는 그대로)
-      const ease = smoothstep(1.1, 2.8, cam.idle) * smoothstep(1.2, 5, state.speed);
+      const ease = smoothstep(1.1, state.ride ? 1.6 : 2.8, cam.idle) * smoothstep(1.2, 5, state.speed) * (state.ride ? 2.8 : 1);
       cam.toYaw += Math.sin(state.viewYaw + Math.PI - cam.toYaw) * 0.75 * ease * dt;
       spring(cam, 'yaw', cam.toYaw, 30, dt);
       spring(cam, 'pitch', cam.toPitch, 30, dt);
@@ -601,7 +626,7 @@ async function boot() {
     time += dt;
     const go = !state.paused;
     if (state.playing && go) {
-      if (input.hit('KeyE')) observe();
+      if (input.hit('KeyE')) act();
       if (input.hit('KeyJ') || input.hit('Tab')) journal.open();
       if (input.hit('KeyM')) toggleMap();
       if (input.hit('KeyC')) $('btn-friends').click();
@@ -615,7 +640,7 @@ async function boot() {
     if (go) {
       hero.root.position.copy(state.view);
       hero.root.rotation.y = state.viewYaw;
-      const stepped = hero.update(dt, { ...state, yaw: state.viewYaw, vy: state.vel.y, calm: calm.matches, write: state.observing > 0 });
+      const stepped = hero.update(dt, { ...state, yaw: state.viewYaw, vy: state.vel.y, calm: calm.matches, write: state.observing > 0, ...(state.ride && { speed: 0, sit: true }) });
       if (stepped) { sound.footstep(false); if (state.speed > 6.5) puff(1, 0.4); }
       critters.update(dt, time, state.pos, sky.night);
       props.update(dt, time, sky.night);
@@ -628,6 +653,7 @@ async function boot() {
         m.material.opacity = Math.max(0, u.life) * 0.65;
       }
     }
+    cars?.update(dt, sky.night);
     follow(dt, time);
     walkers.update(dt, camera, calm.matches);
     nature.update(time, state.pos);
@@ -647,9 +673,9 @@ async function boot() {
 
   function hud(dt) {
     if (!state.playing) return;
-    const t = state.subject, show = !!t && state.observing <= 0 && !state.paused && state.grounded;
+    const t = state.subject, ask = cars?.ask(), show = !!(ask || t) && state.observing <= 0 && !state.paused && state.grounded;
     $('prompt').classList.toggle('on', show);
-    if (show) $('prompt-name').textContent = journal.has(t.id) ? `${t.name} 다시 보기` : `${t.name} 관찰하기`;
+    if (show) $('prompt-name').textContent = ask ?? (journal.has(t.id) ? `${t.name} 다시 보기` : `${t.name} 관찰하기`);
     hudT -= dt;
     if (hudT > 0) return;
     hudT = 0.12;
@@ -657,7 +683,7 @@ async function boot() {
     $('btn-sit').textContent = state.sit ? '일어나기' : '쉬기';
     $('hand').style.transform = `rotate(${(state.hour / 24) * 360}deg)`;
     const place = terrain.placeAt(state.pos.x, state.pos.z);
-    $('place').textContent = place?.name ?? '들판 어딘가';
+    $('place').textContent = place?.name ?? ELSEWHERE;
     sound.update(sky.night, state.speed);
     drawMap();
   }
@@ -687,7 +713,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, walkers, joinParty, leaveParty, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, joinParty, leaveParty, get party() { return party; } };
 }
 
 boot().catch((e) => {

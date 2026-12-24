@@ -1,7 +1,11 @@
-// 섬의 장소와 관찰 거리. 새 장소나 기록을 추가할 때는 이 파일부터 고치면 된다.
+// 섬의 장소와 관찰 거리. 새 장소나 기록을 추가할 때는 이 파일부터 고치면 된다. (도시는 city-data.js)
+import { MAP } from './maps.js';
+import * as city from './city-data.js';
+
+const inCity = MAP === 'city';
 
 /** 평평하게 다듬을 장소들: x, z, 높이 h, 반지름 r */
-export const PLACES = {
+export const PLACES = inCity ? city.PLACES : {
   home:      { name: '언덕 위의 집', x: 0,    z: 0,    h: 4.5, r: 19 },
   windmill:  { name: '바람개비 언덕', x: -125, z: 30,   h: 17,  r: 12 },
   lake:      { name: '거울 연못',     x: 95,   z: -40,  h: 2,   r: 44, zone: 52 },
@@ -18,7 +22,7 @@ export const PLACES = {
 };
 
 /** 오솔길: 장소 이름 또는 [x, z] */
-export const PATHS = [
+export const PATHS = inCity ? [] : [
   ['home', [-60, 22], 'windmill'],
   ['home', [30, -22], [54, -40]],
   ['home', [-28, 60], 'flowers'],
@@ -34,7 +38,7 @@ export const PATHS = [
 ];
 
 /** 수첩에 기록할 것들. at: 고정 위치 [x, z], 없으면 live 대상(움직이는 동물)의 위치를 쓴다. */
-export const SUBJECTS = [
+const FOREST = [
   { id: 'mailbox', name: '빨간 우체통', at: [7.5, 9], lift: 1.2, radius: 4.5,
     hint: '집 앞마당에서 누군가의 소식을 기다리고 있어요.',
     note: '오늘도 편지는 없었다. 대신 안쪽에 무당벌레가 낮잠을 자고 있길래, 문을 아주 살살 닫아 주었다.' },
@@ -81,6 +85,12 @@ export const SUBJECTS = [
     hint: '북동쪽 언덕, 밤에만 제대로 보여요.',
     note: '별 하나를 골라 이름을 지었다. 내일이면 어느 별인지 잊겠지만, 별은 기억할 것이다.' },
 ];
+
+export const SUBJECTS = inCity ? city.SUBJECTS : FOREST;
+/** 배경별 관찰 거리 전체. 하나라도 다 채우면 화관을 쓴다. */
+export const ALL_SUBJECTS = [FOREST, city.SUBJECTS];
+export const START = inCity ? city.START : [1.5, 4.5, 6];
+export const ELSEWHERE = inCity ? '골목 어딘가' : '들판 어딘가';
 
 export const isNight = (h) => h >= 19.2 || h < 5.2;
 

@@ -47,6 +47,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .cast label:has(:checked) { background: var(--blue); color: var(--paper); }
 .cast label:has(:checked) small { color: #e4edfa; }
 .cast label:has(:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+/* 배경 고르기 */
+.city #title { background: linear-gradient(90deg, #2c426685, #2c426600 62%); }
+.maps { display: flex; gap: 12px; pointer-events: auto; }
+.maps button { min-height: 44px; padding: 7px 18px 9px; text-align: left; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; transition: transform .14s; }
+.maps button:hover { transform: translateY(-3px); }
+.maps strong { display: block; font-size: 21px; line-height: 1.2; }
+.maps small { display: block; font-size: 16px; line-height: 1.2; color: var(--soft); }
+.maps [aria-pressed="true"] { background: var(--blue); color: var(--paper); }
+.maps [aria-pressed="true"] small { color: #e4edfa; }
 #friends { margin: auto; padding: 0; border: 0; background: none; color: inherit; width: min(700px, 94vw); max-width: none; }
 #friends::backdrop { background: #2b334d73; }
 .sheet { padding: 24px; background: #f3e9d6; border-radius: 18px; }
@@ -96,6 +105,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #help { position: absolute; top: 74px; right: max(16px, env(safe-area-inset-right)); width: min(370px, calc(100vw - 32px)); padding: 18px 20px; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; pointer-events: auto; }
 #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; }
 #help dt { font-weight: 700; color: var(--blue); }
+#btn-map { margin: 14px 18px 0 0; padding: 8px 0; font-weight: 700; color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
 #btn-reset { margin-top: 14px; padding: 8px 0; color: #a8402f; text-decoration: underline; text-underline-offset: 4px; }
 
 #minimap { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: 152px; height: 152px; padding: 0; border-radius: 50%; border: 5px solid var(--paper); overflow: hidden; box-shadow: 0 3px 0 #40394a26; }
@@ -156,6 +166,9 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   .tools { top: 78px; right: auto; left: max(16px, env(safe-area-inset-left)); gap: 6px; }
   .tools button { padding: 4px 8px; font-size: 16px; }
   #title .cast { gap: 7px; width: 100%; margin-top: auto; }
+  .maps { width: 100%; gap: 7px; }
+  .city #title { background: linear-gradient(#2c426670, #2c426600 46%); }
+  .maps button { flex: 1; padding: 6px 12px 7px; }
   #title { padding-bottom: max(5vh, env(safe-area-inset-bottom)); }
   #friends .cast { gap: 7px; }
   #friends .cast small { display: none; }
@@ -178,7 +191,14 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   #title .cast label { flex-basis: 78px; }
 }
 @media (max-height: 480px) {
-  #title { gap: 8px; }
+  #title { gap: 8px; padding-top: 12px; padding-bottom: 12px; justify-content: center; }
+  #title h1 { font-size: 34px; }
+  #title h1 br, #title > p:not(#invite):not(#loading), .maps small, #invite small { display: none; }
+  #title .cast { margin-top: 0; }
+  #title .cast legend { margin-bottom: 4px; }
+  #title .cast label { flex: 0 1 78px; }
+  #title .maps button { flex: none; }
+  #start { margin-top: 0; padding: 7px 26px 8px; }
   .leaf-l h2 { font-size: 28px; }
   .book { max-height: 96vh; overflow-y: auto; }
 }

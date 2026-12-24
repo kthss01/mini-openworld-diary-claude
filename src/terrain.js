@@ -52,7 +52,9 @@ const PAL = {
 };
 
 export class Terrain {
-  constructor() {
+  /** land: 섬 대신 쓸 땅 { height, path, color, sink } (도시는 city-plan.js) */
+  constructor(land = null) {
+    this.land = land;
     this.height = new Float32Array(N * N);
     this.path = new Float32Array(N * N);
     this.color = new Float32Array(N * N * 3);
@@ -60,14 +62,16 @@ export class Terrain {
     this.group = new THREE.Group();
     this.#sample();
     this.#shade();
+    land?.sink(this.height);
     this.#build();
   }
 
   #sample() {
+    const height = this.land?.height ?? rawHeight, path = this.land?.path ?? rawPath;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = i * STEP - HALF, z = j * STEP - HALF, k = j * N + i;
-      this.height[k] = rawHeight(x, z);
-      this.path[k] = this.height[k] > 0.6 ? rawPath(x, z) : 0;
+      this.height[k] = height(x, z);
+      this.path[k] = this.height[k] > 0.6 ? path(x, z) : 0;
     }
   }
 
@@ -78,6 +82,7 @@ export class Terrain {
       const l = H[j * N + Math.max(0, i - 1)], r = H[j * N + Math.min(N - 1, i + 1)];
       const u = H[Math.max(0, j - 1) * N + i], d = H[Math.min(N - 1, j + 1) * N + i];
       n.set(l - r, STEP * 2, u - d).normalize().toArray(this.normal, k * 3);
+      if (this.land) { this.land.color(x, z, h, 1 - n.y, this.path[k], c).toArray(this.color, k * 3); continue; }
 
       const v = fbm(x * 0.022, z * 0.022, 3, 61), fine = noise2(x * 0.21, z * 0.21, 67);
       c.lerpColors(PAL.grassA, PAL.grassB, smoothstep(-0.25, 0.3, v));
