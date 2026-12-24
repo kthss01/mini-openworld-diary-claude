@@ -43,6 +43,17 @@ export const FOODS = {
   bibimbap: { name: '비빔밥', fill: 50, how: 'spoon', sit: true, hint: '여러 색을 한 그릇에 담아 쓱쓱 비벼요.', note: '비비기 전이 제일 예쁘고, 비빈 다음이 제일 맛있다. 사진은 못 찍었다.' },
   kalguksu: { name: '칼국수', fill: 48, how: 'spoon', sit: true, hint: '국숫집 큰 솥에서 면이 춤추고 있어요.', note: '면이 한 가닥도 똑같지 않다. 손으로 썰었다는 뜻이라 더 든든하다.' },
   sikhye: { name: '식혜', fill: 14, how: 'sip', hint: '밥알이 동동 떠 있는 달고 시원한 음료.', note: '떠 있는 밥알을 다 건져 먹고 나서야 마시기 시작했다. 순서가 중요하다.' },
+
+  // ── 신설동 골목 ───────────────────────────
+  chicken: { name: '반반 치킨', fill: 52, how: 'bite', crisp: true, sit: true, hint: '바사삭 소리가 나는 치킨집 계산대에서.', note: '양념과 후라이드가 사이좋게 반씩. 어느 쪽이 먼저 없어졌는지는 비밀이다.' },
+  bokkeumbap: { name: '볶음밥', fill: 40, how: 'spoon', sit: true, hint: '곱창집 불판 위에서 마지막에 볶아 줘요.', note: '바닥에 살짝 눌은 부분이 제일 인기다. 숟가락 두 개가 거기서 만났다.' },
+  ssanghwa: { name: '쌍화차', fill: 16, how: 'sip', sit: true, hint: '골목 위 다방에서 노른자 달이 뜬 찻잔을 찾아보세요.', note: '노른자를 톡 건드렸더니 달이 졌다. 쓴맛 뒤에 대추가 웃고 있었다.' },
+  hadeu: { name: '수박 모양 하드', fill: 12, how: 'bite', crisp: true, hint: '동네 슈퍼 앞 냉동고를 드르륵 열어 보세요.', note: '초콜릿 씨를 세며 먹었다. 열한 개. 다음 것도 열한 개일지 궁금하다.' },
+  dalgona: { name: '달고나', fill: 8, how: 'bite', crisp: true, hint: '동네 슈퍼 한쪽에서 설탕 녹는 냄새가 나요.', note: '별 모양을 살리려고 숨을 참았다. 마지막 모서리에서 숨을 쉬고 말았다.' },
+  hobbang: { name: '호빵', fill: 26, how: 'bite', hint: '편의점 계산대 옆 빙글빙글 도는 찜통에 있어요.', note: '반으로 가르면 김이 먼저 인사한다. 팥이 너무 뜨거워서 한참 호호 불었다.' },
+  samgak: { name: '삼각김밥', fill: 24, how: 'bite', hint: '편의점 냉장고에 세모난 것들이 줄 서 있어요.', note: '1번, 2번, 3번 순서대로 뜯었다. 그래도 김 한 조각은 봉지에 남았다.' },
+  ramyeon: { name: '컵라면', fill: 38, how: 'spoon', sit: true, hint: '편의점 창가에서 물을 붓고 조금만 기다리면 돼요.', note: '삼 분은 길고, 먹는 시간은 짧다. 국물까지 마시고 나서야 시계를 봤다.' },
+  gam: { name: '단감', fill: 15, how: 'bite', crisp: true, hint: '감나무집 대청마루에 깎아 둔 접시가 있어요.', note: '사각사각. 마당의 까치 몫으로 하나는 남겨 두었다.' },
 };
 
 const BACK = Math.PI; // 뒤로 돌아선 방향
@@ -85,9 +96,19 @@ export const SPOTS = {
     { food: ['saltbread', 'creambread', 'castella'], look: 'table', room: 'city-bakery-shop', at: [-3.1, 1.3], yaw: BACK / 2, label: '빵 고르기' },
     { food: ['candy', 'juice'], look: 'table', room: 'city-shop', at: [-3.1, 1.3], yaw: BACK / 2, color: '#7cc2ac', label: '간식 고르기' },
   ],
+  town: [
+    { food: 'bungeo', look: 'none', at: [57.9, -85.7], r: 2.4, verb: '받기' },
+    { food: ['fishcake', 'gimbap', 'mandu'], look: 'none', at: [67.7, -5.2], r: 2.8, label: '포장마차 차림표 보기', name: '한 그릇만 더' },
+    { food: ['tteokbokki', 'hotteok', 'kalguksu'], look: 'none', at: [-27.9, 68.4], r: 2.8, label: '포장마차 차림표 보기', name: '달 뜨면 여는 집' },
+    { food: 'fishcake', look: 'none', at: [53.9, 42.7], r: 2.2, verb: '받기' },
+    { food: ['mandarin', 'apple', 'corn'], look: 'stall', at: [73.8, 99.8], yaw: Math.PI, label: '과일 고르기', name: '시장 과일 가게' },
+    { food: ['bibimbap', 'gukbap'], look: 'none', room: 'gukbap', at: [-1.2, 3.4], r: 1.3, label: '오늘의 차림표 보기' },
+    { food: ['gimbap', 'mandu'], look: 'none', room: 'bunsik', at: [3, 2.1], r: 1, label: '분식 더 고르기' },
+  ],
 };
 /** 방 안의 원래 물건으로 먹는 음식 (rooms.js의 I.eat). 지도와 맛 수첩이 알 수 있게 적어 둔다: [음식, 방 종류] */
-export const SERVED = { forest: [['tea', 'home']], city: [['cocoa', 'cafe'], ['soup', 'apartment']] };
+export const SERVED = { forest: [['tea', 'home']], city: [['cocoa', 'cafe'], ['soup', 'apartment']],
+  town: [['gukbap', 'gukbap'], ['bokkeumbap', 'gopchang'], ['tteokbokki', 'bunsik'], ['chicken', 'chicken'], ['ssanghwa', 'dabang'], ['hadeu', 'super'], ['dalgona', 'super'], ['hobbang', 'store'], ['samgak', 'store'], ['ramyeon', 'store'], ['gam', 'hanok'], ['sikhye', 'station']] };
 
 export const known = (id) => typeof id === 'string' && Object.hasOwn(FOODS, id);
 export const menuOf = (spot) => [spot.food].flat();

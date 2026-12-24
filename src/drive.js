@@ -12,6 +12,8 @@ export const FEEL = [
   { line: '느릿느릿, 좁은 골목도 휙', color: '#7cc2ac', cruise: 7, top: 10, gas: 5, brake: 16, coast: 1.2, turn: 1.45, grip: 16, rough: 0.8, shove: 1.8, bounce: 0.25, soft: 0.7, lean: 0.6, hz: 62, rev: 4, wave: 'triangle', vol: 1, putt: 7 },
   { line: '묵직하고, 풀밭에서도 씩씩하게', color: '#ef9a5a', cruise: 9.5, top: 15, gas: 4.4, brake: 12, coast: 0.6, turn: 0.8, grip: 9, rough: 1, shove: 3.6, bounce: 0.15, soft: 1.7, lean: 1.5, hz: 31, rev: 4.6, wave: 'sawtooth', vol: 0.6, putt: 0 },
   { line: '가장 빠르고, 둥실둥실 미끄러져요', color: '#8fb7e0', cruise: 11, top: 16.5, gas: 6.5, brake: 11, coast: 0.42, turn: 1, grip: 3, rough: 0.9, shove: 1.8, bounce: 0, soft: 1.2, lean: 2, hz: 98, rev: 7, wave: 'sine', vol: 1.1, putt: 0 },
+  { line: '골목을 요리조리, 가볍게 통통', color: '#5b9aa0', cruise: 8.5, top: 13, gas: 8, brake: 19, coast: 1, turn: 1.35, grip: 14, rough: 0.7, shove: 1.2, bounce: 0.5, soft: 0.8, lean: 2.6, hz: 74, rev: 8, wave: 'triangle', vol: 0.8, putt: 9 },
+  { line: '느긋하고 듬직한 동네 한 바퀴', color: '#5fa877', cruise: 8, top: 12, gas: 3.6, brake: 12, coast: 0.6, turn: 0.78, grip: 12, rough: 0.75, shove: 3.6, bounce: 0.1, soft: 1.5, lean: 1.2, hz: 28, rev: 4, wave: 'sawtooth', vol: 0.7, putt: 0 },
 ];
 /** 성격을 적어 두지 않은 탈것은 통통이처럼 움직인다 */
 export const feelOf = (kind) => FEEL[kind] ?? FEEL[0];
@@ -90,7 +92,8 @@ export function pose(c, body, dt) {
   body.position.y = Math.sin(t * (fast > 0.3 ? 30 : 45)) * 0.005 - c.shake * 0.05 + Math.abs(Math.sin(c.hop)) * 0.075 * f.bounce * smoothstep(1, 7, fast) + (f.wave === 'sine' ? 0.05 + Math.sin(t * 1.9) * 0.035 : 0);
   body.rotation.x = c.nod;
   body.rotation.z = c.steer * clamp(c.v / 14, -1, 1) * 0.05 * f.lean;
-  c.stopLamp.visible = c.braking && c.now.kind < FEEL.length;
+  c.stopLamp.visible = c.braking && c.now.kind !== 4; // 스쿠터는 등 자리가 달라 켜지 않는다
+  c.stopLamp.position.z = c.now.kind === 5 ? -0.31 : 0;
 }
 
 /** 운전하는 동안의 카메라. main.js의 카메라가 바라볼 방향과 거리만 살짝 민다. */

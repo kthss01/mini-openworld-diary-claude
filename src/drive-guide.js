@@ -60,7 +60,7 @@ export class DriveGuide {
     // 시작 안내가 지나간 뒤에 한 번만 알려 준다
     if (out && !now && this.known < 1 && (this.wait += dt) > 4.5 && !document.getElementById('toast').classList.contains('on')) {
       this.#learn(1);
-      this.toast?.('자동차를 탈 수 있어요', touch ? '말풍선이 뜬 차에 다가가 「타기」를 누르세요.' : '말풍선이 뜬 차에 다가가 E를 누르세요. 지도에도 차가 보여요.');
+      this.toast?.(list.some((c) => c.kind === 4) ? '스쿠터와 마을버스를 탈 수 있어요' : '자동차를 탈 수 있어요', touch ? '말풍선이 뜬 차에 다가가 「타기」를 누르세요.' : '말풍선이 뜬 차에 다가가 E를 누르세요. 지도에도 차가 보여요.');
     }
     // 타 보기 전까지는 가까운 차 위에 말풍선을 띄운다
     const near = out && !now && this.known < 2 ? list.filter((c) => !c.lent).map((c) => [Math.hypot(c.x - s.pos.x, c.z - s.pos.z), c]).filter(([d]) => d < REACH).sort((a, b) => a[0] - b[0]).slice(0, SHOWN) : [];
