@@ -452,7 +452,7 @@ async function boot() {
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     const dx = fx * ax.y - fz * ax.x, dz = fz * ax.y + fx * ax.x;
     let top = state.top;
-    if (state.grounded && mag > 0.1 && !state.room) {
+    if (state.grounded && mag > 0.1 && !rooms.room) {
       const rise = terrain.heightAt(p.x + (dx / mag) * 0.8, p.z + (dz / mag) * 0.8) - terrain.heightAt(p.x, p.z);
       top *= 1 - clamp(rise * 0.45, -0.08, 0.35);
     }
@@ -505,7 +505,7 @@ async function boot() {
         if (Math.abs(jumpUp) > 0.07) state.lift -= jumpUp;
         p.y = floor; v.y = 0;
       } else {
-        state.glide = !state.room && input.jumpHeld && v.y < 0.5 && p.y - floor > 0.7;
+        state.glide = !rooms.room && input.jumpHeld && v.y < 0.5 && p.y - floor > 0.7;
         // 활공: 빠르게 떨어지던 중이면 잎이 펴지며 서서히 느려진다
         if (state.glide && v.y < -1.9) v.y = damp(v.y, -1.9, 7, dt);
         else v.y -= GRAVITY * dt * (v.y > 0 && !input.jumpHeld ? 1.5 : 1);
@@ -543,7 +543,7 @@ async function boot() {
   const eye = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** 카메라가 땅이나 큰 건물에 막히지 않고 뒤로 갈 수 있는 거리 */
   function clearance(max, sy, cy, cp, sp) {
-    if (state.room) return max; // 방 안에서는 rooms.frame이 맡는다
+    if (rooms.room) return max; // 방 안에서는 rooms.frame이 맡는다
     const at = cam.at, steps = 26;
     let was = 1;
     for (let i = 1; i <= steps; i++) {
@@ -668,7 +668,7 @@ async function boot() {
     $('hand').style.transform = `rotate(${(state.hour / 24) * 360}deg)`;
     const place = terrain.placeAt(state.pos.x, state.pos.z);
     $('place').textContent = rooms.name ?? place?.name ?? '들판 어딘가';
-    sound.update(sky.night, state.room ? -3.5 : state.speed); // 방 안에서는 바람 소리가 작아진다
+    sound.update(sky.night, rooms.room ? -3.5 : state.speed); // 방 안에서는 바람 소리가 작아진다
     drawMap();
   }
 

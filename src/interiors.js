@@ -4,6 +4,7 @@ import { buildRoom, glowMat, viewMat } from './rooms.js';
 
 // 문으로 드나드는 규칙과 방 안에서의 바닥, 벽, 카메라, 빛. 방의 생김새는 rooms.js에 있다.
 export const ROOM_Y = 150; // 방은 건물 바로 위 하늘에 떠 있고, 들어가 있는 동안에만 장면에 넣는다
+const isGames = (v) => typeof v === 'string' && v.startsWith('games'); // 게임 방 건물은 문과 로비를 스스로 맡는다
 const TALL = 1.9, NEAR = 1.5;
 const OUT = 0.26, HOLD = 0.08, BACK = 0.34; // 화면이 어두워졌다 밝아지는 시간(초)
 
@@ -30,7 +31,7 @@ export class Interiors {
     document.body.append(this.veil);
   }
 
-  get doors() { return this.props.doors ?? []; }
+  get doors() { return (this.props.doors ?? []).filter((d) => !isGames(d.id) && !isGames(d.room)); }
   /** 지금 있는 방의 이름 */
   get name() { return this.door?.name ?? null; }
 
@@ -236,7 +237,7 @@ export class Interiors {
   }
   #outside() {
     const s = this.state, p = s.pos;
-    if (s.swim || !s.grounded) return null;
+    if (s.room || s.swim || !s.grounded) return null; // 게임 방처럼 다른 곳이 맡은 방에서는 나서지 않는다
     let best = null, bd = NEAR;
     for (const d of this.doors) {
       const q = Math.hypot(d.x - p.x, d.z - p.z);
