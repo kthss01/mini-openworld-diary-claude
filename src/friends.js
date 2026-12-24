@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { clamp, lerp, wrapAngle } from './util.js';
+import { clamp, damp, lerp, wrapAngle } from './util.js';
 import { Hero } from './hero.js';
 import { Bubble } from './emotes.js';
 import { blockMesh } from './blocks.js';
+import { carMesh, SEAT, CAR_KINDS } from './car.js';
 
 const INDOORS = 100; // 건물 안은 이보다 높은 곳에 있다. 안과 밖에서는 서로 보이지 않는다.
 
@@ -28,7 +29,8 @@ function nameTag(name, color) {
 
 /** 같은 방 사람들의 캐릭터. 받은 위치를 살짝 늦춰 이어 그린다. */
 export class Friends {
-  constructor() { this.group = new THREE.Group(); this.list = new Map(); }
+  /** cars: 이 배경에 서 있는 자동차들. 없으면 null */
+  constructor(cars = null) { this.cars = cars; this.group = new THREE.Group(); this.list = new Map(); }
   get count() { return this.list.size; }
   /** 지금 보이는 사람들 */
   get here() { return [...this.list.values()].filter((f) => f.group.visible); }
@@ -39,7 +41,7 @@ export class Friends {
     const isNew = !f;
     if (isNew) {
       const used = [...this.list.values()].map((o) => o.color);
-      f = { id, color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0], hero: new Hero(look), group: new THREE.Group(), buf: [], off: null, heard: 0, yaw: null, air: 0, held: 0 };
+      f = { id, color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0], hero: new Hero(look), group: new THREE.Group(), buf: [], off: null, heard: 0, yaw: null, air: 0, held: 0, ride: 0, pitch: 0 };
       f.group.visible = false;
       f.group.add(f.hero.root);
       f.bubble = new Bubble(f.group);
@@ -82,6 +84,7 @@ export class Friends {
   remove(id) {
     const f = this.list.get(id);
     if (!f) return null;
+    this.#ride(f, 0);
     this.#dropTag(f);
     f.bubble.dispose();
     f.hero.hold(null);
@@ -93,6 +96,18 @@ export class Friends {
   }
   clear() { for (const id of [...this.list.keys()]) this.remove(id); }
 
+  /** 자동차에 타거나(종류 + 1) 내린다(0) */
+  #ride(f, ride) {
+    if (f.car) { f.group.remove(f.car); f.car = null; }
+    if (f.lent) { this.cars.giveBack(f.lent, f.group.position, f.yaw ?? 0); f.lent = null; }
+    f.ride = ride;
+    f.hero.root.position.set(0, 0, 0); f.hero.root.rotation.x = 0;
+    if (!ride) return;
+    f.car = carMesh(ride - 1);
+    f.car.rotation.order = 'YXZ';
+    f.group.add(f.car);
+    f.lent = this.cars?.lend(ride - 1, f.group.position) ?? null;
+  }
   emote(id, i) { const f = this.list.get(id); if (f) { f.hero.play(i); f.bubble.show(i); } return f; }
   say(id, text) { const f = this.list.get(id); f?.bubble.say(text); return f; }
 
@@ -109,21 +124,30 @@ export class Friends {
       const from = Math.max(a.t, b.t - DELAY);
       let k = b === a ? 1 : clamp((at - from) / Math.max(b.t - from, 1), 0, 1);
       if (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 12) k = k < 1 ? 0 : 1; // 순간 이동은 잇지 않는다
-      const mix = (key) => lerp(a[key], b[key], k), s = k > 0.5 ? b : a, p = f.group.position;
+      const mix = (key) => lerp(a[key], b[key], k), s = k > 0.5 ? b : a, p = f.group.position, ride = s.ride <= CAR_KINDS.length ? s.ride : 0;
+      if (f.ride && f.ride !== ride) this.#ride(f, 0); // 내린 자리는 옮기기 전의 위치
       p.set(mix('x'), mix('y'), mix('z'));
+      if (f.ride !== ride) this.#ride(f, ride);
       const yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * k;
       f.yaw = f.yaw === null ? yaw : f.yaw + wrapAngle(yaw - f.yaw);
       f.hero.root.rotation.y = f.yaw;
       const vy = mix('vy');
       if (s.grounded && f.air < -4) f.hero.land(-f.air);
       f.air = s.grounded ? 0 : Math.min(f.air, vy);
-      f.hero.update(dt, { speed: mix('speed'), vy, yaw: f.yaw, grounded: s.grounded, swim: s.swim, glide: s.glide, sit: s.sit, write: s.write, calm });
+      f.hero.update(dt, { speed: ride ? 0 : mix('speed'), vy, yaw: f.yaw, grounded: s.grounded, swim: s.swim, glide: s.glide, sit: s.sit || !!ride, write: s.write, calm });
+      if (f.car) {
+        const run = Math.hypot(b.x - a.x, b.z - a.z), v = mix('speed');
+        f.pitch = damp(f.pitch, run > 0.15 ? -Math.atan2(b.y - a.y, run) : f.pitch, 8, dt);
+        f.car.rotation.set(f.pitch, f.yaw, 0);
+        for (const w of f.car.userData.wheels) w.rotation.x += (v * dt) / 0.38;
+        f.hero.root.position.set(...SEAT).applyEuler(f.car.rotation);
+      }
       // 이름표는 멀어져도 읽을 수 있게 조금씩 커진다
       if (f.held !== s.held) { f.held = s.held; f.hero.hold(s.held ? blockMesh(s.held - 1) : null); }
       const far = camera.position.distanceTo(p);
       const size = clamp(camera.position.distanceTo(p) * 0.085, 0.75, 6);
       f.tag.scale.set(size * 1.6, size * 0.5, 1);
-      f.tag.position.y = (s.glide ? 2.85 : 2.25) - (s.sit ? 0.2 : 0) + size * 0.2;
+      f.tag.position.y = (s.glide ? 2.85 : 2.25) - (s.sit ? 0.2 : 0) + (ride ? 0.35 : 0) + size * 0.2;
       f.bubble.update(dt, f.tag.position.y + size * 0.22, far, calm);
     }
   }

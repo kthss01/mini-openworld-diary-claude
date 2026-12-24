@@ -18,10 +18,11 @@
   <canvas id="view" aria-label="고른 캐릭터가 걸어 다니는 3D 섬"></canvas>
 
   <main id="title">
-    <h1><span id="hero-name">보리</span>의<br>들판 수첩</h1>
+    <h1><span id="hero-name">보리</span>의 <br>들판 수첩</h1>
     <p>작은 섬을 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.</p>
     <fieldset class="cast" id="cast"><legend>누구와 나갈까요?</legend></fieldset>
-    <p id="invite" hidden>친구가 함께 걷자고 초대했어요. <small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요.</small></p>
+    <section class="maps" id="maps" aria-label="배경 고르기"></section>
+    <p id="invite" hidden>친구가 <span id="invite-map"></span>함께 걷자고 초대했어요. <small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요.</small></p>
     <div class="go"><button id="start" type="button">산책 나가기</button><button id="alone" type="button" hidden>혼자 산책하기</button></div>
     <p id="loading" role="status">준비하는 중…</p>
   </main>
@@ -54,6 +55,7 @@
         <dt>J / M</dt><dd>수첩 / 큰 지도</dd>
         <dt>C</dt><dd>캐릭터 바꾸기, 함께 걷기</dd>
       </dl>
+      <button id="btn-map" type="button">배경 바꾸기</button>
       <button id="btn-reset" type="button">처음부터 다시</button>
     </section>
 

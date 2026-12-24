@@ -45,7 +45,7 @@ export class Builder {
   }
 
   toggle(on = !this.on) {
-    if (on === this.on) return;
+    if (on === this.on || (on && this.state.ride)) return;
     this.on = on;
     this.spot = null;
     this.note('');
