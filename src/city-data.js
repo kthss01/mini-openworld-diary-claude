@@ -69,7 +69,7 @@ export const SUBJECTS = [
 ];
 
 /** 게임 방 건물 */
-export const GAMES_AT = { x: 50, z: -46, yaw: -0.6 };
+export const GAMES_AT = { x: 39.5, z: -17, yaw: -0.6 };
 
 /** 세워 둔 자동차: [종류, x, z, 방향] */
 export const CAR_SPOTS = [
