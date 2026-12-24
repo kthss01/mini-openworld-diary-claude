@@ -23,8 +23,8 @@
     <p>작은 섬을 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.</p>
     <fieldset class="cast" id="cast"><legend>누구와 나갈까요?</legend></fieldset>
     <section class="maps" id="maps" aria-label="배경 고르기"></section>
-    <p id="invite" hidden>친구가 <span id="invite-map"></span>함께 걷자고 초대했어요. <small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요.</small></p>
-    <div class="go"><button id="start" type="button">산책 나가기</button><button id="alone" type="button" hidden>혼자 산책하기</button></div>
+    <p id="invite" hidden><span id="invite-who">친구가</span> <span id="invite-map"></span><span id="invite-do">함께 걷자고 초대했어요.</span> <small id="invite-ip">서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요.</small></p>
+    <div class="go"><button id="start" type="button">산책 나가기</button><button id="browse" type="button" hidden>방 둘러보기</button><button id="alone" type="button" hidden>혼자 산책하기</button></div>
     <p id="loading" role="status">준비하는 중…</p>
   </main>
 
@@ -100,10 +100,21 @@
       <section class="party" aria-labelledby="party-title">
         <h3 id="party-title">함께 걷기</h3>
         <div id="party-off">
-          <p>링크를 보내면 같은 섬에서 만나 함께 걸을 수 있어요. 나까지 4명까지예요.<small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요. 아는 사람에게만 보내 주세요.</small></p>
-          <button id="party-start" type="button">함께 걷기 시작</button>
+          <div id="rooms" hidden>
+            <p>열린 방을 고르거나 새 방을 만들어요. 한 방에 8명까지예요.<small>목록에 보이는 방에는 이 게임에 온 누구나 들어올 수 있어요. 아는 사람끼리만 놀려면 목록에 숨기고 코드를 알려 주세요.</small></p>
+            <ul id="room-list" aria-label="열린 방"></ul>
+            <p id="room-none" role="status">방을 찾는 중이에요…</p>
+            <form id="room-make"><input id="room-name" type="text" maxlength="16" autocomplete="off" aria-label="방 이름"><label><input id="room-hidden" type="checkbox"> 목록에 숨기기</label><button type="submit">방 만들기</button></form>
+            <form id="room-find"><input id="room-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="방 코드 6글자" aria-label="방 코드"><button type="submit">코드로 들어가기</button></form>
+            <p id="room-note" role="status"></p>
+          </div>
+          <div id="p2p">
+            <p>링크를 보내면 같은 섬에서 만나 함께 걸을 수 있어요. 나까지 4명까지예요.<small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요. 아는 사람에게만 보내 주세요.</small></p>
+            <button id="party-start" type="button">함께 걷기 시작</button>
+          </div>
         </div>
         <div id="party-on" hidden>
+          <p id="party-room" hidden><strong id="party-name"></strong> <span>방 코드 <b id="party-code"></b></span></p>
           <p id="party-status" role="status"></p>
           <ul id="party-list"></ul>
           <div class="link"><input id="party-link" type="text" readonly aria-label="초대 링크"><button id="party-copy" type="button">링크 복사</button></div>

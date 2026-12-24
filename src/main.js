@@ -15,6 +15,7 @@ import { Sound } from './audio.js';
 import { Friends } from './friends.js';
 import { Interiors } from './interiors.js';
 import * as net from './net.js';
+import { Lobby, findRoom } from './lobby.js';
 import { Blocks, blockMesh } from './blocks.js';
 import { Builder, takeBlockPictures, loadBlocks, saveBlocks } from './build.js';
 import { EMOTES, Bubble } from './emotes.js';
@@ -368,7 +369,7 @@ async function boot() {
   const bus = { game: (id, d) => games.receive(id, d), left: () => games.sweep() }; // 게임 방이 받을 함수: game(보낸 사람 id, 값), left(나간 사람 id)
   const HOST = 'nubi-room-v1'; // 내가 만든 방. 새로고침해도 내 섬으로 다시 열린다.
   const hostOf = () => { try { return localStorage.getItem(HOST); } catch { return null; } };
-  let party = null, joining = null, waitTimer = 0;
+  let party = null, joining = null, waitTimer = 0, calm0 = 0; // calm0: 이때까지는 들어온 사람을 하나하나 알리지 않는다
   const partySay = (t) => { $('party-status').textContent = t; };
   function drawParty() {
     const on = !!(party || joining);
@@ -410,6 +411,7 @@ async function boot() {
   function leaveParty(message) {
     clearTimeout(waitTimer);
     clearTimeout(sync.timer);
+    $('party-room').hidden = true;
     saveNow();
     party?.leave();
     party = joining = null;
@@ -418,21 +420,28 @@ async function boot() {
     Object.assign(sync, { ready: true, own: true, pending: [] });
     if (net.roomFromHash()) history.replaceState(null, '', location.pathname + location.search);
     drawParty();
+    lobby.watch(friends.open);
     if (message) toast('혼자 걷는 중이에요', message);
   }
   const TROUBLE = {
-    'room-full': `이 산책은 ${net.MAX_WALKERS}명이 꽉 찼어요.`,
+    'room-full': '이 방은 꽉 찼어요. 다른 방을 고르거나 새로 만들어 보세요.',
+    'no-room': '그 방은 이미 닫혔어요. 친구 창에서 다른 방을 골라 보세요.',
+    'room-version': '방과 게임의 버전이 달라요. 화면을 새로고침한 뒤 다시 들어가 주세요.',
+    'server-lost': '방 서버와 연결이 끊겼어요. 친구 창에서 다시 들어갈 수 있어요.',
     'relay-failed': '친구를 찾아 주는 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.',
   };
   async function joinParty(code, invited) {
     if (party || joining) leaveParty();
-    const mine = (joining = {});
+    const mine = (joining = {}), served = net.isServerRoom(code);
+    lobby.watch(false);
+    if (served && !lobby.on) return leaveParty(TROUBLE['no-room']);
     // 방을 만든 사람의 섬에서 함께 짓는다. 초대받은 사람의 섬은 그대로 두었다가 돌아오면 다시 보인다.
     if (!invited) try { localStorage.setItem(HOST, code); } catch { /* 무시 */ }
     if (hostOf() !== code) { saveNow(); Object.assign(sync, { ready: false, own: false, pending: [] }); blocks.load([]); }
     history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}${MAP_TAG}`);
     $('party-link').value = net.roomLink(code) + MAP_TAG;
-    partySay(invited ? '친구를 찾는 중이에요…' : '링크를 보내고 친구를 기다려요.');
+    partySay(served ? '방에 들어가는 중이에요…' : invited ? '친구를 찾는 중이에요…' : '링크를 보내고 친구를 기다려요.');
+    calm0 = Infinity;
     drawParty();
     const live = () => joining === mine || party?.owner === mine;
     try {
@@ -441,6 +450,15 @@ async function boot() {
         getWorld: () => (sync.ready ? { rev: blocks.rev, list: blocks.pack() } : null),
         getState: () => ({ x: state.view.x, y: state.view.y, z: state.view.z, yaw: state.viewYaw, speed: state.paused ? 0 : state.speed, vy: state.vel.y, grounded: state.grounded, swim: state.swim, glide: state.glide, sit: state.sit, write: state.observing > 0, held: state.held, ride: state.ride }),
         on: {
+          about({ name, hidden, n }) {
+            if (!live()) return;
+            calm0 = served ? performance.now() + 2500 : 0;
+            if (!served) return;
+            $('party-room').hidden = false; $('party-name').textContent = name; $('party-code').textContent = code.toUpperCase();
+            if (!n) partySay(hidden ? '아직 혼자예요. 친구에게 방 코드를 알려 주세요.' : '아직 혼자예요. 친구는 방 목록에서 이 방을 고르면 돼요.');
+            if (!n && !sync.ready) { sync.ready = true; blocks.rev = 1; } // 아무도 없는 방에 다시 들어온 경우
+            toast(name, n ? `${n + 1}명이 함께 있어요.` : '방이 열렸어요. 친구를 기다려요.');
+          },
           hello(id, h) {
             if (!live()) return;
             const isNew = walkers.hello(id, h);
@@ -451,7 +469,7 @@ async function boot() {
               clearTimeout(sync.timer);
               sync.timer = setTimeout(() => { if (live() && !sync.ready) { sync.ready = true; blocks.rev = 1; party?.shareWorld(); } }, 6000);
             }
-            if (isNew) { sound.jump(); toast(`${walkers.list.get(id).name}, 들판에 도착!`, '친구 창에서 바로 곁으로 갈 수 있어요.'); }
+            if (isNew && performance.now() > calm0) { sound.jump(); toast(`${walkers.list.get(id).name}, 들판에 도착!`, '친구 창에서 바로 곁으로 갈 수 있어요.'); }
           },
           state: (id, s) => { if (live()) walkers.state(id, s); },
           emote(id, i) { if (live() && walkers.emote(id, i)) sound.emote(i); },
@@ -463,17 +481,19 @@ async function boot() {
           },
           world(id, w) { if (live()) takeWorld(w); },
           game(id, d) { if (live() && walkers.list.has(id)) bus.game?.(id, d); },
-          leave(id) {
+          leave(id, dropped) {
             const name = live() && walkers.remove(id);
             if (!name) return;
             bus.left?.(id);
-            if (!walkers.count) partySay('친구가 모두 돌아갔어요. 링크는 계속 쓸 수 있어요.');
+            if (!walkers.count) partySay(served ? '친구가 모두 돌아갔어요. 방은 계속 열려 있어요.' : '친구가 모두 돌아갔어요. 링크는 계속 쓸 수 있어요.');
             drawParty();
+            if (dropped) return;
             toast(`${name}, 집으로 돌아갔어요`, '다음에 또 만나요.');
           },
           error(code) {
             if (!live()) return;
             if (code === 'version') return toast('서로 버전이 달라요', '두 사람 모두 화면을 새로고침한 뒤 다시 만나 주세요.');
+            if (code === 'retry') { partySay('연결이 잠깐 끊겼어요. 다시 잇는 중이에요…'); return; }
             if (walkers.count) return;
             if (TROUBLE[code]) leaveParty(TROUBLE[code]);
             else if (code === 'peer-connect-failed') partySay('친구를 찾았지만 서로 이어지지 않았어요. 한쪽이 다른 네트워크(와이파이나 모바일 데이터)로 바꿔 보세요.');
@@ -482,7 +502,7 @@ async function boot() {
       });
       if (joining !== mine) { joined.leave(); return; } // 잇는 사이에 나간 경우
       party = joined; party.owner = mine; joining = null;
-      if (invited && !walkers.count) waitTimer = setTimeout(() => {
+      if (invited && !served && !walkers.count) waitTimer = setTimeout(() => {
         partySay('아직 아무도 만나지 못했어요. 링크를 보낸 친구가 산책 중인지 확인해 보세요.');
         toast('친구를 찾는 중이에요', '혼자 걸으면서 기다려도 돼요. 찾으면 알려 줄게요.');
       }, 30000);
@@ -491,6 +511,19 @@ async function boot() {
       if (joining === mine) leaveParty('함께 걷기를 준비하지 못했어요. 잠시 뒤에 다시 해 보세요.');
     }
   }
+  /** 방 목록에서 고르거나 새로 만든 방으로 간다 */
+  function enterRoom({ code, map }, mine) {
+    if (friends.open) { friends.close(); resume(); }
+    if (map === MAP && state.playing) return joinParty(code, !mine);
+    if (mine) try { localStorage.setItem(HOST, code); } catch { /* 무시 */ }
+    if (state.playing) persist(); else writeSave({ look: hero.id });
+    history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}&map=${map}`);
+    if (map !== MAP) return location.reload(); // 배경이 다르면 다시 열고 시작 화면에서 이어 간다
+    drawInvite();
+    $('start').click();
+  }
+  const lobby = new Lobby({ map: MAP, suggest: () => `${hero.look.name}네 산책`, enter: enterRoom });
+  $('browse').addEventListener('click', () => $('btn-friends').click());
   $('party-start').addEventListener('click', () => joinParty(net.newRoomCode(), false));
   $('party-leave').addEventListener('click', () => leaveParty());
   $('party-link').addEventListener('focus', (e) => e.target.select());
@@ -516,6 +549,11 @@ async function boot() {
     const code = net.roomFromHash();
     lockMap(!!code);
     $('invite').hidden = $('alone').hidden = !code;
+    $('browse').hidden = !!code || !lobby.on;
+    const served = net.isServerRoom(code);
+    $('invite-ip').hidden = served;
+    $('invite-who').textContent = '친구가'; $('invite-do').textContent = '함께 걷자고 초대했어요.';
+    if (served && lobby.on) findRoom(code).then((r) => { if (net.roomFromHash() === code) { $('invite-who').textContent = r.n ? `‘${r.name}’ 방의 ${r.n}명과` : `‘${r.name}’ 방으로,`; $('invite-do').textContent = r.n ? '만나요.' : '걸으러 가요.'; } }, () => {});
     $('start').textContent = code ? '함께 산책하기' : journal.count ? '이어서 산책하기' : '산책 나가기';
   };
   $('alone').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); drawInvite(); $('start').click(); });
@@ -550,7 +588,8 @@ async function boot() {
   }
   pickLook(hero.id);
   const friends = $('friends');
-  $('btn-friends').addEventListener('click', () => { friends.showModal(); state.paused = true; input.reset(); });
+  $('btn-friends').addEventListener('click', () => { friends.showModal(); state.paused = true; input.reset(); lobby.watch(!party && !joining); });
+  friends.addEventListener('close', () => lobby.watch(false));
   const resume = () => { state.paused = false; input.reset(); $('btn-friends').blur(); };
   $('friends-close').addEventListener('click', () => { friends.close(); resume(); });
   friends.addEventListener('click', (e) => { if (e.target === friends) { friends.close(); resume(); } });

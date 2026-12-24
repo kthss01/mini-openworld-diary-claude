@@ -1,0 +1,14 @@
+{
+  "name": "field-notes-rooms",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0",
+    "ws": "^8.23.1"
+  }
+}

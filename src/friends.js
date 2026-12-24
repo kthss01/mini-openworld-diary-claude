@@ -9,7 +9,7 @@ const INDOORS = 100; // 건물 안은 이보다 높은 곳에 있다. 안과 밖
 
 const DELAY = 150; // 이만큼 늦춰 그려서, 띄엄띄엄 오는 위치 사이를 매끄럽게 잇는다 (ms)
 const LOST = 6000; // 이만큼 소식이 없으면 잠시 숨긴다 (ms)
-const COLORS = ['#d9604c', '#d99a2b', '#4d9160', '#8a68b0'];
+const COLORS = ['#d9604c', '#d99a2b', '#4d9160', '#8a68b0', '#3f8fa8', '#c65f95', '#7d6a4f'];
 
 function nameTag(name, color) {
   const cv = document.createElement('canvas'), c = cv.getContext('2d');
