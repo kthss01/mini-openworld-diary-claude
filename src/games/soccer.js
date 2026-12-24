@@ -215,7 +215,7 @@ export class Soccer extends Match {
         else if (open && (close < 1.9 || (mate.n && s.since > 1.6)) && s.since > 0.35 && Math.random() < 0.7) this.#kick(s, 0, 0, mate.body.x - p.x, mate.body.z - p.z);
       } else {
         const lead = owner ? 0.25 : 0.4, bx = b.x + b.vx * lead, bz = b.z + b.vz * lead;
-        const mine = Math.hypot(bx - p.x, bz - p.z), chaser = !this.mates(s).some((o) => (!o.n || o.away || owner?.team !== s.team) && Math.hypot(bx - o.body.x, bz - o.body.z) < mine - 0.4);
+        const mine = Math.hypot(bx - p.x, bz - p.z), chaser = !this.mates(s).some((o) => (!o.n || o.away || o.body.speed > 1) && Math.hypot(bx - o.body.x, bz - o.body.z) < mine - 0.4);
         if (owner?.team === s.team) { m.x = clamp(b.x + d * 6, -HX + 3, HX - 3); m.z = clamp(b.z > 0 ? -4.5 : 4.5, -HZ + 1.5, HZ - 1.5); } // 빈 곳에서 받을 준비
         else if (chaser || Math.hypot(goal + b.x, b.z) < 6) {
           m.x = bx; m.z = bz;

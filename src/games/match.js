@@ -122,7 +122,7 @@ export class Match {
     if (was !== phase) this.turned(phase);
   }
   /** 심판이 일어난 일을 알린다. 내 화면에도 바로 나타난다. */
-  emit(...e) { if (this.out.length < 40) this.out.push(e); this.event(e); }
+  emit(...e) { if (this.out.length < 30) this.out.push(e); this.event(e); }
   /** 심판: 선수를 새 자리로 옮긴다 */
   put(s, x, z, yaw) { s.life++; s.want = null; Object.assign(s.body, newBody(x, z, yaw)); if (s === this.me) this.placed?.(); }
   turn(phase, t = 0) { this.phase = phase; this.phaseT = t; this.turned(phase); }

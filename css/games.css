@@ -100,5 +100,9 @@
 @media (max-height: 480px) {
   .g-big { top: 18%; }
   .g-sub { top: 34%; }
+  #g-menu .sheet { padding: 14px 16px 0; }
+  #g-menu .sheet > * + * { margin-top: 10px; }
+  #g-menu .sheet header { margin-bottom: 0; }
+  #g-menu .g-go { position: sticky; bottom: 0; padding: 8px 0 12px; background: #f3e9d6; } /* 시작 단추는 늘 보이게 */
 }
 @media (prefers-reduced-motion: reduce) { .g-cross.hit { animation: none; } }

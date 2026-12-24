@@ -129,13 +129,13 @@ export class Games {
     addEventListener('mousemove', (e) => { if (locked() && fps()) { aim.x += clamp(e.movementX, -300, 300); aim.y += clamp(e.movementY, -300, 300); } });
     addEventListener('pointerdown', (e) => {
       if (locked()) { e.stopPropagation(); if (e.button === 0) { press.fire = true; edges.add('fire'); } return; }
-      if (e.target === canvas && fps() && e.pointerType === 'mouse' && e.button === 0) press.fire = this.noLock;
+      if (e.target === canvas && fps() && e.pointerType === 'mouse' && e.button === 0) { press.fire = this.noLock; if (this.noLock && !this.coarse) canvas.requestPointerLock?.()?.catch?.(() => {}); } // 막혔던 잠금은 누를 때마다 다시 해 본다
     }, true);
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') press.fire = false; }, true);
     addEventListener('blur', () => press.clear());
     ui.click.addEventListener('click', () => { ui.click.blur(); this.lock(); });
     document.addEventListener('pointerlockchange', () => {
-      if (locked()) { this.wasLocked = true; ui.click.hidden = true; return; }
+      if (locked()) { this.wasLocked = true; this.noLock = false; ui.click.hidden = true; return; }
       press.clear();
       if (fps() && !ui.busy) this.#pause();
     });
@@ -300,7 +300,7 @@ export class Games {
     const others = m.others.length;
     this.ui.open(us > them ? '이겼어요!' : us < them ? '아쉽게 졌어요' : '비겼어요', [
       el('div', { class: 'g-final' }, el('span', { text: '우리', style: `color:${TEAMS[m.team].dark}` }), el('b', { text: us }), el('span', { text: ':' }), el('b', { text: them }), el('span', { text: '상대', style: `color:${TEAMS[1 - m.team].dark}` })),
-      m.host || !others ? null : el('p', { text: `${this.#name(m.slots[m.hostI].n)}이(가) 「다시 하기」를 누르면 이어서 해요.` }),
+      m.host || !others ? null : el('p', { text: `${this.#name(m.slots[m.hostI].n)}의 화면에서 「다시 하기」를 누르면 이어서 해요.` }),
       el('div', { class: 'g-go' }, m.host ? el('button', { type: 'button', class: 'g-yes', text: '다시 하기', on: () => this.#again() }) : null, el('button', { type: 'button', text: '로비로', on: () => this.quit() })),
     ], { closeText: null, closed: () => this.quit() });
   }
