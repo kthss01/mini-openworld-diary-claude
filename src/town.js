@@ -94,7 +94,7 @@ export class TownProps {
   #marks() {
     const k = new Kit(), W = '#fbf6ea', Y = '#f2c14e', y = (x, z) => this.T.roadY(x, z) + 0.072, busy = (r) => (p) => asphalt(p.x, p.z, r) < 1.2;
     for (const r of ROADS) {
-      if (!r.walk) { if (r.kind === 'alley') for (const s of [-1, 1]) this.#ribbon(k, r, s * (r.hw - 0.42) - 0.05, s * (r.hw - 0.42) + 0.05, y, '#f3ead9', { skip: (p) => asphalt(p.x, p.z) < 0.6 || ROADS.some((o) => o !== r && !o.walk && roadEdge(p.x, p.z, r) < 0.4) }); continue; }
+      if (!r.walk) { if (r.kind === 'alley') for (const s of [-1, 1]) this.#ribbon(k, r, s * (r.hw - 0.42) - 0.05, s * (r.hw - 0.42) + 0.05, y, '#f3ead9', { skip: (p) => asphalt(p.x, p.z) < 0.6 || roadEdge(p.x, p.z, r) < 0.4 }); continue; }
       const a = (r.cut?.[0] ?? 0) + 2.4, b = r.len - (r.cut?.[1] ?? 0) - 2.4, skip = busy(r);
       if (b - a < 4) continue;
       if (r.kind === 'big') for (const o of [-0.16, 0.16]) this.#ribbon(k, r, o - 0.06, o + 0.06, y, Y, { from: a, to: b, skip });

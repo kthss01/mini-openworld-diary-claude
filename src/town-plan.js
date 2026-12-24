@@ -122,12 +122,17 @@ function buckets(lines, pad) {
   return (x, z) => map.get(Math.floor(x / cell) * 1000 + Math.floor(z / cell)) ?? [];
 }
 const gapTo = (g, x, z) => { const t = clamp(((x - g.ax) * g.dx + (z - g.az) * g.dz) / g.l2, 0, 1); return Math.hypot(x - g.ax - g.dx * t, z - g.az - g.dz * t); };
+/** best보다 가까울 수 있는가. 제곱만 비교해서, 먼 선은 거리를 재지 않고 넘긴다 */
+const closer = (g, x, z, w, best) => {
+  const t = clamp(((x - g.ax) * g.dx + (z - g.az) * g.dz) / g.l2, 0, 1), a = x - g.ax - g.dx * t, b = z - g.az - g.dz * t, r = best + w;
+  return r > 0 && a * a + b * b < r * r * 1.000001;
+};
 const roadsNear = buckets(ROADS, 46), roadsHere = buckets(ROADS, 11), riversNear = buckets(RIVERS, 18);
 
 /** 가장 가까운 길의 바깥 끝(보도 포함)까지의 거리. 길 위면 0보다 작다. 멀면 99 */
 export function roadEdge(x, z, skip = null) {
   let best = 99;
-  for (const g of roadsNear(x, z)) if (g.line !== skip) best = Math.min(best, gapTo(g, x, z) - g.line.hw - g.line.walk);
+  for (const g of roadsNear(x, z)) if (g.line !== skip && closer(g, x, z, g.line.hw + g.line.walk, best)) best = Math.min(best, gapTo(g, x, z) - g.line.hw - g.line.walk);
   return best;
 }
 /** 길(보도 포함) 위인가. 매 프레임 여러 번 불러서 바로 곁의 길만 본다 */
@@ -135,7 +140,7 @@ export const onRoad = (x, z) => { for (const g of roadsHere(x, z)) if (gapTo(g, 
 /** 차가 다니는 길의 차도까지의 거리 */
 export function asphalt(x, z, skip = null) {
   let best = 99;
-  for (const g of roadsNear(x, z)) if (g.line !== skip && wide(g.line)) best = Math.min(best, gapTo(g, x, z) - g.line.hw);
+  for (const g of roadsNear(x, z)) if (g.line !== skip && wide(g.line) && closer(g, x, z, g.line.hw, best)) best = Math.min(best, gapTo(g, x, z) - g.line.hw);
   return best;
 }
 /** 하천 단면: 0 물, 1 산책로, 2 돌벽 위의 판, 3 바깥 */
@@ -149,7 +154,7 @@ export function riverLevel(x, z, skip = null) {
   }
   return best;
 }
-const riverGap = (x, z) => { let best = 99; for (const g of riversNear(x, z)) best = Math.min(best, gapTo(g, x, z) - g.line.w); return best; };
+const riverGap = (x, z) => { let best = 99; for (const g of riversNear(x, z)) if (closer(g, x, z, g.line.w, best)) best = Math.min(best, gapTo(g, x, z) - g.line.w); return best; };
 
 // ── 특별한 땅 ───────────────────────────
 /** 건물이 자동으로 들어서지 않는 곳. green이면 풀밭 */
