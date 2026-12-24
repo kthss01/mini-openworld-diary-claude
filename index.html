@@ -21,7 +21,8 @@
     <h1><span id="hero-name">보리</span>의<br>들판 수첩</h1>
     <p>작은 섬을 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.</p>
     <fieldset class="cast" id="cast"><legend>누구와 나갈까요?</legend></fieldset>
-    <button id="start" type="button">산책 나가기</button>
+    <p id="invite" hidden>친구가 함께 걷자고 초대했어요. <small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요.</small></p>
+    <div class="go"><button id="start" type="button">산책 나가기</button><button id="alone" type="button" hidden>혼자 산책하기</button></div>
     <p id="loading" role="status">준비하는 중…</p>
   </main>
 
@@ -48,7 +49,7 @@
         <dt>E</dt><dd>관찰하기</dd>
         <dt>F</dt><dd>앉아 쉬기 (시간이 빨리 흘러요)</dd>
         <dt>J / M</dt><dd>수첩 / 큰 지도</dd>
-        <dt>C</dt><dd>캐릭터 바꾸기</dd>
+        <dt>C</dt><dd>캐릭터 바꾸기, 함께 걷기</dd>
       </dl>
       <button id="btn-reset" type="button">처음부터 다시</button>
     </section>
@@ -78,8 +79,21 @@
   </dialog>
   <dialog id="friends" aria-labelledby="friends-title">
     <div class="sheet">
-      <header><h2 id="friends-title">누구와 걸을까요?</h2><button id="friends-close" type="button">이 친구로</button></header>
+      <header><h2 id="friends-title">누구와 걸을까요?</h2><button id="friends-close" type="button">닫기</button></header>
       <fieldset class="cast" id="cast-play"><legend class="sr">캐릭터</legend></fieldset>
+      <section class="party" aria-labelledby="party-title">
+        <h3 id="party-title">함께 걷기</h3>
+        <div id="party-off">
+          <p>링크를 보내면 같은 섬에서 만나 함께 걸을 수 있어요. 나까지 4명까지예요.<small>서로 직접 연결되어, 함께 걷는 사람에게 내 IP 주소가 보일 수 있어요. 아는 사람에게만 보내 주세요.</small></p>
+          <button id="party-start" type="button">함께 걷기 시작</button>
+        </div>
+        <div id="party-on" hidden>
+          <p id="party-status" role="status"></p>
+          <ul id="party-list"></ul>
+          <div class="link"><input id="party-link" type="text" readonly aria-label="초대 링크"><button id="party-copy" type="button">링크 복사</button></div>
+          <button id="party-leave" type="button">함께 걷기 그만하기</button>
+        </div>
+      </section>
     </div>
   </dialog>
   <noscript>이 산책은 자바스크립트가 켜져 있어야 시작할 수 있어요.</noscript>

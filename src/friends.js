@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { clamp, lerp, wrapAngle } from './util.js';
+import { Hero } from './hero.js';
+
+const DELAY = 150; // 이만큼 늦춰 그려서, 띄엄띄엄 오는 위치 사이를 매끄럽게 잇는다 (ms)
+const LOST = 6000; // 이만큼 소식이 없으면 잠시 숨긴다 (ms)
+const COLORS = ['#d9604c', '#d99a2b', '#4d9160', '#8a68b0'];
+
+function nameTag(name, color) {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d');
+  cv.width = 256; cv.height = 80;
+  c.font = '700 42px Gaegu, "Malgun Gothic", sans-serif';
+  const w = Math.min(248, c.measureText(name).width + 70), x = (256 - w) / 2;
+  c.fillStyle = '#fffaf0';
+  c.beginPath(); c.roundRect(x, 10, w, 60, 22); c.fill();
+  c.fillStyle = color;
+  c.beginPath(); c.arc(x + 27, 40, 9, 0, 7); c.fill();
+  c.fillStyle = '#40394a'; c.textBaseline = 'middle';
+  c.fillText(name, x + 46, 42);
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false, transparent: true, depthWrite: false }));
+}
+
+/** 같은 방 사람들의 캐릭터. 받은 위치를 살짝 늦춰 이어 그린다. */
+export class Friends {
+  constructor() { this.group = new THREE.Group(); this.list = new Map(); }
+  get count() { return this.list.size; }
+  /** 지금 보이는 사람들 */
+  get here() { return [...this.list.values()].filter((f) => f.group.visible); }
+
+  /** 새로 온 사람이면 true */
+  hello(id, { look, crown }) {
+    let f = this.list.get(id);
+    const isNew = !f;
+    if (isNew) {
+      const used = [...this.list.values()].map((o) => o.color);
+      f = { id, color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0], hero: new Hero(look), group: new THREE.Group(), buf: [], off: null, heard: 0, yaw: null, air: 0 };
+      f.group.visible = false;
+      f.group.add(f.hero.root);
+      this.group.add(f.group);
+      this.list.set(id, f);
+    } else if (f.hero.id !== look) { f.hero.wear(look); f.hero.land(6); }
+    f.hero.setCrown(crown);
+    this.#label();
+    return isNew;
+  }
+
+  /** 같은 캐릭터가 둘 이상이면 이름 뒤에 번호를 붙인다 */
+  #label() {
+    const seen = {};
+    for (const f of this.list.values()) {
+      const base = f.hero.look.name, n = (seen[base] = (seen[base] ?? 0) + 1), name = n > 1 ? `${base} ${n}` : base;
+      if (f.name === name) continue;
+      f.name = name;
+      this.#dropTag(f);
+      f.tag = nameTag(name, f.color);
+      f.group.add(f.tag);
+    }
+  }
+  #dropTag(f) { if (f.tag) { f.group.remove(f.tag); f.tag.material.map.dispose(); f.tag.material.dispose(); } }
+
+  state(id, s, now = performance.now()) {
+    const f = this.list.get(id);
+    if (!f) return;
+    const last = f.buf.at(-1), d = now - s.t;
+    // 상대 시계와의 차이. 가장 빨리 도착한 메시지를 기준으로 삼고 조금씩 따라간다.
+    if (f.off === null || Math.abs(d - f.off) > 2500) { f.off = d; f.buf.length = 0; }
+    else if (last && s.t <= last.t) return;
+    f.off = Math.min(f.off + 0.5, d);
+    f.heard = now;
+    f.buf.push(s);
+    if (f.buf.length > 40) f.buf.shift();
+  }
+
+  remove(id) {
+    const f = this.list.get(id);
+    if (!f) return null;
+    this.#dropTag(f);
+    f.hero.dispose();
+    this.group.remove(f.group);
+    this.list.delete(id);
+    this.#label();
+    return f.name;
+  }
+  clear() { for (const id of [...this.list.keys()]) this.remove(id); }
+
+  showTags(on) { for (const f of this.list.values()) if (f.tag) f.tag.visible = on; }
+
+  update(dt, camera, calm, now = performance.now()) {
+    for (const f of this.list.values()) {
+      f.group.visible = f.buf.length > 0 && now - f.heard < LOST;
+      if (!f.group.visible) { f.yaw = null; continue; }
+      const at = now - f.off - DELAY;
+      while (f.buf.length > 1 && f.buf[1].t <= at) f.buf.shift();
+      const a = f.buf[0], b = f.buf[1] ?? a;
+      // 한동안 멈춰 있다가 움직이면, 쉬던 시간이 아니라 마지막 한 걸음만 잇는다
+      const from = Math.max(a.t, b.t - DELAY);
+      let k = b === a ? 1 : clamp((at - from) / Math.max(b.t - from, 1), 0, 1);
+      if (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 12) k = k < 1 ? 0 : 1; // 순간 이동은 잇지 않는다
+      const mix = (key) => lerp(a[key], b[key], k), s = k > 0.5 ? b : a, p = f.group.position;
+      p.set(mix('x'), mix('y'), mix('z'));
+      const yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * k;
+      f.yaw = f.yaw === null ? yaw : f.yaw + wrapAngle(yaw - f.yaw);
+      f.hero.root.rotation.y = f.yaw;
+      const vy = mix('vy');
+      if (s.grounded && f.air < -4) f.hero.land(-f.air);
+      f.air = s.grounded ? 0 : Math.min(f.air, vy);
+      f.hero.update(dt, { speed: mix('speed'), vy, yaw: f.yaw, grounded: s.grounded, swim: s.swim, glide: s.glide, sit: s.sit, write: s.write, calm });
+      // 이름표는 멀어져도 읽을 수 있게 조금씩 커진다
+      const size = clamp(camera.position.distanceTo(p) * 0.085, 0.75, 6);
+      f.tag.scale.set(size * 1.6, size * 0.5, 1);
+      f.tag.position.y = (s.glide ? 2.85 : 2.25) - (s.sit ? 0.2 : 0) + size * 0.2;
+    }
+  }
+}

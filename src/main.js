@@ -10,6 +10,8 @@ import { Hero } from './hero.js';
 import { LOOKS } from './looks.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
+import { Friends } from './friends.js';
+import * as net from './net.js';
 import { Journal, loadSave, writeSave, clearSave } from './journal.js';
 
 const $ = (id) => document.getElementById(id);
@@ -90,6 +92,8 @@ async function boot() {
   const persist = () => writeSave({ hour: state.hour, day: state.day, pos: state.pos.toArray(), muted: sound.muted, look: hero.id, entries: journal.entries });
   const complete = () => journal.count === SUBJECTS.length;
   hero.setCrown(complete());
+  const walkers = new Friends(); // 함께 걷는 사람들
+  scene.add(walkers.group);
 
   // ── 관찰 대상 위 반짝이 ───────────────────────────
   const markGeo = new THREE.OctahedronGeometry(0.16).scale(0.7, 1.25, 0.7);
@@ -155,6 +159,13 @@ async function boot() {
         mctx.strokeText(p.name, X(p.x), Y(p.z) + 25); mctx.fillText(p.name, X(p.x), Y(p.z) + 25);
       }
     }
+    for (const f of walkers.here) {
+      let x = X(f.group.position.x) - px / 2, y = Y(f.group.position.z) - px / 2;
+      const far = Math.hypot(x, y), edge = px / 2 - 20;
+      if (!bigMap && far > edge) { x *= edge / far; y *= edge / far; } // 멀리 있으면 지도 가장자리에 방향만
+      mctx.beginPath(); mctx.arc(x + px / 2, y + px / 2, 12, 0, 7);
+      mctx.fillStyle = f.color; mctx.fill(); mctx.lineWidth = 4; mctx.strokeStyle = '#fffaf0'; mctx.stroke();
+    }
     mctx.save();
     mctx.translate(X(state.pos.x), Y(state.pos.z));
     mctx.rotate(Math.PI - state.yaw);
@@ -209,10 +220,12 @@ async function boot() {
     photoCam.fov = aspect >= 4 / 3 ? 42 : 2 * THREE.MathUtils.radToDeg(Math.atan((Math.tan(THREE.MathUtils.degToRad(21)) * (4 / 3)) / aspect));
     photoCam.updateProjectionMatrix();
     for (const q of targets) q.mark.visible = false;
+    walkers.showTags(false);
     const cp = sky.dome.position.clone();
     sky.dome.position.copy(photoCam.position); sky.stars.position.copy(photoCam.position);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, photoCam);
+    walkers.showTags(true);
     sky.dome.position.copy(cp); sky.stars.position.copy(cp);
     const cv = document.createElement('canvas');
     cv.width = 360; cv.height = 270;
@@ -228,15 +241,136 @@ async function boot() {
     sound.found();
     if (first && complete()) {
       hero.setCrown(true);
+      party?.sayHello();
       toast('수첩을 다 채웠다!', '섬의 모든 것이 화관을 씌워 주었어요. 이제 천천히 산책만 해도 좋아요.', photo);
     } else toast(first ? `「${t.name}」 기록 완료` : `「${t.name}」 다시 기록`, t.note, photo);
     persist();
   }
 
+  // ── 함께 걷기 ───────────────────────────
+  let party = null, joining = null, waitTimer = 0;
+  const partySay = (t) => { $('party-status').textContent = t; };
+  function drawParty() {
+    const on = !!(party || joining);
+    $('party-off').hidden = on;
+    $('party-on').hidden = !on;
+    $('btn-friends').textContent = walkers.count ? `친구 ${walkers.count}` : '친구';
+    const list = $('party-list');
+    list.replaceChildren(...[...walkers.list.values()].map((f) => {
+      const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('strong'), go = document.createElement('button');
+      dot.style.background = f.color; name.textContent = f.name;
+      go.type = 'button'; go.textContent = '곁으로 가기';
+      go.addEventListener('click', () => visit(f));
+      li.append(dot, name, go);
+      return li;
+    }));
+    if (walkers.count) partySay(`${walkers.count + 1}명이 함께 걷고 있어요.`);
+  }
+  /** 친구 옆으로 순간 이동. 살짝 위에서 내려앉는다. */
+  function visit(f) {
+    const s = f.buf.at(-1);
+    if (!s) return;
+    state.pos.set(s.x + Math.sin(s.yaw) * 1.5, s.y + 0.5, s.z + Math.cos(s.yaw) * 1.5);
+    colliders.resolve(state.pos, 0.36);
+    if (Math.abs(floorAt() - s.y) > 1) state.pos.set(s.x, s.y + 0.5, s.z); // 다리나 절벽 끝이면 바로 그 자리에
+    state.pos.y = Math.max(state.pos.y, floorAt() + 0.3);
+    state.pos.yV = 0;
+    state.vel.set(0, 0, 0);
+    Object.assign(state, { yaw: s.yaw + Math.PI, yawV: 0, lift: 0, grounded: false, swim: false, glide: false, sit: false, observing: 0 });
+    prev.p.copy(state.pos); prev.yaw = state.yaw; prev.lift = 0;
+    state.view.copy(state.pos); state.viewYaw = state.yaw;
+    friends.close(); resume();
+  }
+  function leaveParty(message) {
+    clearTimeout(waitTimer);
+    party?.leave();
+    party = joining = null;
+    walkers.clear();
+    if (net.roomFromHash()) history.replaceState(null, '', location.pathname + location.search);
+    drawParty();
+    if (message) toast('혼자 걷는 중이에요', message);
+  }
+  const TROUBLE = {
+    'room-full': `이 산책은 ${net.MAX_WALKERS}명이 꽉 찼어요.`,
+    'relay-failed': '친구를 찾아 주는 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.',
+  };
+  async function joinParty(code, invited) {
+    if (party || joining) leaveParty();
+    const mine = (joining = {});
+    history.replaceState(null, '', `${location.pathname}${location.search}#room=${code}`);
+    $('party-link').value = net.roomLink(code);
+    partySay(invited ? '친구를 찾는 중이에요…' : '링크를 보내고 친구를 기다려요.');
+    drawParty();
+    const live = () => joining === mine || party?.owner === mine;
+    try {
+      const joined = await net.join(code, {
+        getHello: () => ({ v: 1, look: hero.id, crown: complete() }),
+        getState: () => ({ x: state.view.x, y: state.view.y, z: state.view.z, yaw: state.viewYaw, speed: state.paused ? 0 : state.speed, vy: state.vel.y, grounded: state.grounded, swim: state.swim, glide: state.glide, sit: state.sit, write: state.observing > 0 }),
+        on: {
+          hello(id, h) {
+            if (!live()) return;
+            const isNew = walkers.hello(id, h);
+            clearTimeout(waitTimer);
+            drawParty();
+            if (isNew) { sound.jump(); toast(`${walkers.list.get(id).name}, 들판에 도착!`, '친구 창에서 바로 곁으로 갈 수 있어요.'); }
+          },
+          state: (id, s) => { if (live()) walkers.state(id, s); },
+          leave(id) {
+            const name = live() && walkers.remove(id);
+            if (!name) return;
+            if (!walkers.count) partySay('친구가 모두 돌아갔어요. 링크는 계속 쓸 수 있어요.');
+            drawParty();
+            toast(`${name}, 집으로 돌아갔어요`, '다음에 또 만나요.');
+          },
+          error(code) {
+            if (!live() || walkers.count) return;
+            if (TROUBLE[code]) leaveParty(TROUBLE[code]);
+            else if (code === 'peer-connect-failed') partySay('친구를 찾았지만 서로 이어지지 않았어요. 한쪽이 다른 네트워크(와이파이나 모바일 데이터)로 바꿔 보세요.');
+          },
+        },
+      });
+      if (joining !== mine) { joined.leave(); return; } // 잇는 사이에 나간 경우
+      party = joined; party.owner = mine; joining = null;
+      if (invited && !walkers.count) waitTimer = setTimeout(() => {
+        partySay('아직 아무도 만나지 못했어요. 링크를 보낸 친구가 산책 중인지 확인해 보세요.');
+        toast('친구를 찾는 중이에요', '혼자 걸으면서 기다려도 돼요. 찾으면 알려 줄게요.');
+      }, 30000);
+    } catch (e) {
+      console.error(e);
+      if (joining === mine) leaveParty('함께 걷기를 준비하지 못했어요. 잠시 뒤에 다시 해 보세요.');
+    }
+  }
+  $('party-start').addEventListener('click', () => joinParty(net.newRoomCode(), false));
+  $('party-leave').addEventListener('click', () => leaveParty());
+  $('party-link').addEventListener('focus', (e) => e.target.select());
+  $('party-copy').addEventListener('click', async () => {
+    const url = $('party-link').value, b = $('party-copy');
+    try {
+      if (coarse && navigator.share) { await navigator.share({ title: '들판 수첩', text: '같이 산책할래?', url }); return; }
+      await navigator.clipboard.writeText(url);
+      b.textContent = '복사했어요';
+    } catch (e) {
+      if (e.name === 'AbortError') return; // 공유 창을 그냥 닫은 경우
+      $('party-link').focus();
+      b.textContent = '직접 복사해 주세요';
+    }
+    setTimeout(() => { b.textContent = shareLabel; }, 2000);
+  });
+  const shareLabel = coarse && navigator.share ? '링크 보내기' : '링크 복사';
+  $('party-copy').textContent = shareLabel;
+  // 이미 열어 둔 화면의 주소창에 초대 링크를 붙여 넣은 경우
+  addEventListener('hashchange', () => { const code = net.roomFromHash(); drawInvite(); if (code && state.playing) joinParty(code, true); });
+  const drawInvite = () => {
+    const code = net.roomFromHash();
+    $('invite').hidden = $('alone').hidden = !code;
+    $('start').textContent = code ? '함께 산책하기' : journal.count ? '이어서 산책하기' : '산책 나가기';
+  };
+  $('alone').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); drawInvite(); $('start').click(); });
+
   // ── 캐릭터 고르기 ───────────────────────────
   const pickers = [$('cast'), $('cast-play')];
   function pickLook(id) {
-    if (id !== hero.id) { hero.wear(id); hero.land(6); sound.jump(); if (state.playing) puff(8, 1.4); }
+    if (id !== hero.id) { hero.wear(id); hero.land(6); sound.jump(); if (state.playing) puff(8, 1.4); party?.sayHello(); }
     $('hero-name').textContent = hero.look.name;
     for (const box of pickers) for (const r of box.querySelectorAll('input')) r.checked = r.value === hero.id;
     if (state.playing) persist();
@@ -269,13 +403,15 @@ async function boot() {
   setCount();
   $('btn-help').addEventListener('click', () => { const h = $('help'); h.hidden = !h.hidden; $('btn-help').setAttribute('aria-expanded', !h.hidden); });
   $('btn-reset').addEventListener('click', () => { if (confirm('수첩 기록과 위치를 모두 지우고 처음부터 시작할까요?')) { state.playing = false; clearSave(); location.reload(); } });
-  $('start').textContent = journal.count ? '이어서 산책하기' : '산책 나가기';
+  drawInvite();
   $('start').addEventListener('click', () => {
     document.body.classList.add('playing');
     $('title').inert = true;
     state.playing = input.enabled = true;
     sound.start();
     $('start').blur();
+    const code = net.roomFromHash();
+    if (code) joinParty(code, true);
     setTimeout(() => toast(`${hero.look.name}의 하루가 시작됐어요`, coarse ? '왼쪽을 밀어 걷고, 오른쪽을 밀어 둘러보세요.' : 'WASD로 걷고, 드래그로 둘러보세요. 반짝이는 것에 다가가 보세요.'), 700);
   });
 
@@ -493,6 +629,7 @@ async function boot() {
       }
     }
     follow(dt, time);
+    walkers.update(dt, camera, calm.matches);
     nature.update(time, state.pos);
     sky.update(state.hour, dt, time, state.view, camera.position);
 
@@ -550,7 +687,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, walkers, joinParty, leaveParty, get party() { return party; } };
 }
 
 boot().catch((e) => {

@@ -16,8 +16,7 @@ export class Hero {
   wear(id) {
     this.id = LOOKS[id] ? id : DEFAULT_LOOK;
     this.look = LOOKS[this.id];
-    this.root.traverse((o) => { if (o.isMesh && o.geometry !== sph) o.geometry.dispose(); });
-    this.root.clear();
+    this.dispose();
     const rig = this.rig = pivot(this.root, [0, 0, 0]);
     this.body = pivot(rig, [0, 0.6, 0]);
     const head = this.head = pivot(rig, [0, 1.2, 0]);
@@ -39,6 +38,10 @@ export class Hero {
     part(this.crown, new THREE.TorusGeometry(0.29, 0.035, 8, 24), '#6fa556', [0, 0, 0], 1, [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; part(this.crown, sph, ['#fbd0d6', '#fbdc74', '#ffffff'][i % 3], [Math.cos(a) * 0.3, 0.03, Math.sin(a) * 0.3], [0.065, 0.05, 0.065]); }
     this.crown.visible = this.crowned;
+  }
+  dispose() {
+    this.root.traverse((o) => { if (o.isMesh && o.geometry !== sph) o.geometry.dispose(); });
+    this.root.clear();
   }
   setCrown(on) { this.crowned = this.crown.visible = on; }
 
