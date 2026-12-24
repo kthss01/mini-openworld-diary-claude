@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { paint, merge, paintMat, clamp, damp, lerp } from './util.js';
 
-// 타고 다니는 자동차. 네 가지 모두 이 게임을 위해 새로 디자인했다. 앞은 +z.
-export const CAR_KINDS = ['통통이', '달팽이차', '당근 트럭', '구름차'];
+// 타고 다니는 자동차. 모두 이 게임을 위해 새로 디자인했다. 앞은 +z.
+// 순서가 곧 친구에게 보내는 번호라서, 새 탈것은 맨 뒤에 추가한다. 앞의 넷은 도시, 뒤의 둘은 신설동 골목에 서 있다.
+export const CAR_KINDS = ['통통이', '달팽이차', '당근 트럭', '구름차', '동네 스쿠터', '마을버스'];
 /** 타는 사람의 발이 놓이는 자리 (자동차 기준) */
 export const SEAT = [0, 0.42, -0.12];
 const WHEEL = 0.38, AXLE = 1.12, TRACK = 0.86;
@@ -10,6 +11,7 @@ const WHEEL = 0.38, AXLE = 1.12, TRACK = 0.86;
 const ball = (d = 2) => new THREE.IcosahedronGeometry(1, d);
 const cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n);
 const torus = (r, q, a = 20, arc = 6.2832) => new THREE.TorusGeometry(r, q, 8, a, arc);
+const box3 = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 /** 모서리가 둥근 상자 */
 function soft(w, h, d, r) {
   const g = new THREE.BoxGeometry(w, h, d, 6, 6, 6), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3();
@@ -49,7 +51,25 @@ const BODY = [
   () => [...shell('#8fb7e0', '#c3dcf3', '#fff8ea'), ...face(0.5, 0.82, 1.6), // 구름차: 몽실몽실한 앞뒤 구름
     ...[-1, 1].flatMap((s) => [1, -1].flatMap((q) => [[0, 0.72, 0, 0.36], [0.02, 0.62, 0.36, 0.27], [0.02, 0.62, -0.36, 0.27], [-0.12, 0.9, 0.1, 0.24]].map(([x, y, z, r]) => paint(ball(), '#e6eef6', { p: [s * (0.84 + x), y + 0.06, q * AXLE + z], s: [r * 0.8, r * 0.85, r], top: '#ffffff' })))),
     ...[[-0.5, 0.3], [0, 0.38], [0.5, 0.3]].map(([x, r]) => paint(ball(), '#e6eef6', { p: [x, 1.12, -1.36], s: [r * 1.15, r, r], top: '#ffffff' }))],
+  () => [ // 동네 스쿠터: 둥근 앞가리개와 웃는 배달 상자
+    paint(soft(0.52, 0.16, 1.1, 0.07), '#fff8ea', { p: [0, 0.4, 0.1] }), paint(soft(0.56, 0.5, 0.92, 0.2), '#5b9aa0', { p: [0, 0.6, -0.52], top: '#8fcdc6' }), paint(soft(0.46, 0.14, 0.86, 0.065), '#8a5a4a', { p: [0, 0.86, -0.36], top: '#b07a62' }),
+    paint(soft(0.6, 0.86, 0.2, 0.09), '#5b9aa0', { p: [0, 0.78, 0.62], r: [-0.22, 0, 0], top: '#8fcdc6' }), paint(soft(0.38, 0.4, 0.3, 0.14), '#fff8ea', { p: [0, 1.12, 0.6] }), paint(cyl(0.045, 0.045, 0.8, 8), '#8f93a8', { p: [0, 0.68, 0.76], r: [-0.3, 0, 0] }),
+    paint(cyl(0.032, 0.032, 0.86, 8), '#5a5262', { p: [0, 1.2, 0.5], r: [0, 0, Math.PI / 2] }), ...[-1, 1].flatMap((s) => [paint(cyl(0.05, 0.05, 0.2, 10), '#8a5a4a', { p: [s * 0.4, 1.2, 0.5], r: [0, 0, Math.PI / 2] }), paint(cyl(0.012, 0.012, 0.32, 5), '#8f93a8', { p: [s * 0.32, 1.36, 0.52], r: [0, 0, -s * 0.3] }), paint(ball(1), '#fff8ea', { p: [s * 0.38, 1.54, 0.53], s: [0.12, 0.09, 0.03] })]),
+    paint(torus(0.42, 0.09, 14, Math.PI), '#8fcdc6', { p: [0, 0.42, 0.86], r: [0, Math.PI / 2, 0] }), paint(soft(0.7, 0.62, 0.62, 0.1), '#e0705d', { p: [0, 1.2, -0.98], top: '#f39a80' }), paint(soft(0.74, 0.1, 0.66, 0.045), '#fff8ea', { p: [0, 1.52, -0.98] }), paint(box3(0.5, 0.06, 0.5), '#8f93a8', { p: [0, 0.87, -0.98] }),
+    ...[-1, 1].map((s) => paint(ball(1), '#5a5262', { p: [s * 0.13, 1.26, -1.29], s: [0.04, 0.05, 0.02] })), paint(torus(0.09, 0.018, 12, Math.PI), '#5a5262', { p: [0, 1.17, -1.295], r: [0, 0, Math.PI] }), paint(ball(1), '#e0705d', { p: [0, 0.72, -0.98], s: [0.12, 0.07, 0.05] })],
+  () => { // 마을버스: 창이 트인 작은 초록 버스
+    const c = '#5fa877', top = '#93cf9f', cream = '#fff8ea';
+    return [paint(soft(1.96, 0.74, 3.9, 0.26), c, { p: [0, 0.72, 0], top }), paint(soft(2, 0.14, 3.94, 0.06), cream, { p: [0, 0.98, 0] }), paint(soft(2.04, 0.22, 4.1, 0.1), c, { p: [0, 2.5, 0], top }), paint(soft(1.7, 0.1, 3.6, 0.04), cream, { p: [0, 2.62, 0] }),
+      ...[-1, 1].flatMap((s) => [1.82, 0.72, -0.5, -1.82].map((z) => paint(soft(0.1, 1.5, 0.12, 0.045), z === 1.82 ? cream : top, { p: [s * 0.92, 1.74, z] }))), ...[-1, 1].map((s) => paint(soft(0.07, 0.07, 3.7, 0.03), cream, { p: [s * 0.94, 1.36, 0] })),
+      paint(soft(1.3, 0.62, 0.22, 0.1), '#e8b84a', { p: [0, 1.0, -0.72], r: [-0.14, 0, 0], top: '#f5d480' }), paint(soft(1.3, 0.16, 0.8, 0.07), '#e8b84a', { p: [0, 0.98 - 0.2, -0.4] }), paint(soft(1.6, 0.5, 0.5, 0.1), '#e8b84a', { p: [0, 1.12, -1.5], top: '#f5d480' }),
+      paint(torus(0.23, 0.036), '#5a5262', { p: [0, 1.2, 0.5], r: [-0.5, 0, 0] }), paint(cyl(0.03, 0.03, 0.5, 6), '#5a5262', { p: [0, 1.06, 0.66], r: [1.07, 0, 0] }), paint(soft(1.7, 0.36, 0.5, 0.12), cream, { p: [0, 1.06, 1.5] }),
+      paint(soft(1.3, 0.34, 0.12, 0.05), '#40394a', { p: [0, 2.78, 1.72] }), ...[-0.34, 0, 0.34].map((x, i) => paint(box3(i === 2 ? 0.07 : 0.16, 0.18, 0.03), i === 2 ? '#ffd98a' : '#8fe0a8', { p: [x, 2.78, 1.79] })),
+      ...face(0.52, 0.72, 1.93), paint(soft(2.06, 0.18, 0.3, 0.08), cream, { p: [0, 0.4, 1.88] }), paint(soft(2.06, 0.18, 0.3, 0.08), cream, { p: [0, 0.4, -1.88] }), ...[-1, 1].map((s) => paint(ball(1), '#e0705d', { p: [s * 0.66, 0.78, -1.93], s: [0.13, 0.1, 0.05] })),
+      ...[-1, 1].flatMap((s) => [1, -1].map((q) => paint(torus(0.46, 0.09, 14, Math.PI), top, { p: [s * 0.94, 0.42, q * 1.18], r: [0, Math.PI / 2, 0] }))), ...[-1, 1].map((s) => paint(soft(0.08, 0.3, 0.16, 0.04), '#5a5262', { p: [s * 1.12, 1.9, 1.86] }))];
+  },
 ];
+/** 바퀴와 전조등 자리가 다른 탈것. 적지 않은 것은 처음 값을 쓴다. */
+const FORM = { 4: { track: [0], axle: 0.86, wide: 0.55, lamps: [[0, 1.12, 0.78, 0.12]] }, 5: { axle: 1.18, track: [-0.9, 0.9], lamps: [[-0.62, 0.8, 1.9, 0.16], [0.62, 0.8, 1.9, 0.16]] } };
 const lampMat = new THREE.MeshBasicMaterial({ color: '#fff3c8' });
 const cache = {};
 const once = (key, make) => (cache[key] ??= make());
@@ -61,14 +81,15 @@ const once = (key, make) => (cache[key] ??= make());
 export function carMesh(kind = 0) {
   kind = Number.isInteger(kind) && BODY[kind] ? kind : 0;
   const g = new THREE.Group(), body = new THREE.Mesh(once(`b${kind}`, () => merge(BODY[kind]())), paintMat);
-  const lamps = new THREE.Mesh(once('lamp', () => merge([-1, 1].map((s) => paint(ball(2), '#fff', { p: [s * 0.52, 0.84, 1.58], s: [0.17, 0.17, 0.1] })))), lampMat);
+  const { track = [-TRACK, TRACK], axle = AXLE, wide = 1, lamps: at = [-1, 1].map((q) => [q * 0.52, 0.84, 1.58, 0.17]) } = FORM[kind] ?? {};
+  const lamps = new THREE.Mesh(once(`lamp${kind}`, () => merge(at.map(([x, y, z, r]) => paint(ball(2), '#fff', { p: [x, y, z], s: [r, r, r * 0.6] })))), lampMat);
   body.castShadow = body.receiveShadow = true;
   g.add(body, lamps);
   const wheel = once('wheel', () => merge([paint(cyl(WHEEL, WHEEL, 0.26, 20), '#5a5262', { r: [0, 0, Math.PI / 2] }), paint(cyl(0.23, 0.23, 0.29, 14), '#fff8ea', { r: [0, 0, Math.PI / 2] }), ...[0, 1, 2, 3, 4].map((i) => paint(ball(1), '#e2b04e', { p: [0, Math.cos(i * 1.257) * 0.14, Math.sin(i * 1.257) * 0.14], s: [0.16, 0.035, 0.035] }))]));
   const wheels = [], steer = [];
-  for (const q of [1, -1]) for (const s of [-1, 1]) {
+  for (const q of [1, -1]) for (const x of track) {
     const hub = new THREE.Group(), m = new THREE.Mesh(wheel, paintMat);
-    hub.position.set(s * TRACK, WHEEL, q * AXLE); m.castShadow = true;
+    hub.position.set(x, WHEEL, q * axle); m.scale.x = wide; m.castShadow = true;
     hub.add(m); g.add(hub); wheels.push(m);
     if (q > 0) steer.push(hub);
   }
@@ -285,7 +306,7 @@ export class Cars {
   /** 휴대폰의 점프 버튼은 타는 동안 경적이 된다 */
   #jumpLabel(label) { document.getElementById('btn-jump').textContent = label; }
   #horn() {
-    const base = [392, 330, 294, 440][this.now.kind];
+    const base = [392, 330, 294, 440, 494, 262][this.now.kind];
     for (const [f, at] of [[base, 0], [base * 1.26, 0], [base, 0.17], [base * 1.26, 0.17]]) this.sound.tone(f, { at, dur: 0.15, vol: 0.07, type: 'triangle' });
   }
 }

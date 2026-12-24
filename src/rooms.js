@@ -657,3 +657,5 @@ const PLANS = { home, windmill, lighthouse, cafe, shop, library, apartment };
 export const ROOM_KINDS = Object.keys(PLANS);
 /** 모르는 이름이면 아파트로 만든다 */
 export const buildRoom = (kind) => (PLANS[kind] ?? apartment)().done();
+// 다른 배경이 방을 더할 때 쓰는 도구 (town-rooms.js)
+export { PLANS, Room, rectShell, doorway, windowAt, chair, roundTable, plant, pendant, picture, shelf, puffs, next, chime };

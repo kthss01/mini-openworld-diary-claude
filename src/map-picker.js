@@ -20,12 +20,12 @@ export function mountMapPicker(before) {
     box.append(b);
   }
   document.getElementById('btn-map').addEventListener('click', () => { before(); openMap(); });
-  if (MAP === 'city') {
-    document.body.classList.add('city');
-    document.querySelector('#title p').textContent = '바닷가 도시를 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.';
-    document.getElementById('view').setAttribute('aria-label', '고른 캐릭터가 걸어 다니는 3D 도시');
-    document.querySelector('#help dl').append(el('dt', '자동차'), el('dd', '가까이에서 E로 타고 내리기. WASD로 운전, Shift로 빠르게, Space로 경적'));
-  }
+  // 숲의 글은 index.html에 있고, 다른 배경은 maps.js에 적은 글로 바꾼다
+  const { intro, view, help = [] } = MAPS[MAP];
+  document.body.classList.add(MAP);
+  if (intro) document.querySelector('#title p').textContent = intro;
+  if (view) document.getElementById('view').setAttribute('aria-label', view);
+  document.querySelector('#help dl').append(...help.flatMap(([k, v]) => [el('dt', k), el('dd', v)]));
   /** 초대받은 사람은 링크의 배경을 따른다 */
   return (invited) => {
     box.hidden = invited;

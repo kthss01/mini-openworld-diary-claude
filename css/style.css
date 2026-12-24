@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .cast label:has(:checked) small { color: #e4edfa; }
 .cast label:has(:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
 /* 배경 고르기 */
-.city #title { background: linear-gradient(90deg, #2c426685, #2c426600 62%); }
+:is(.city, .town) #title { background: linear-gradient(90deg, #2c426685, #2c426600 62%); }
 .maps { display: flex; gap: 12px; pointer-events: auto; }
 .maps button { min-height: 44px; padding: 7px 18px 9px; text-align: left; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; transition: transform .14s; }
 .maps button:hover { transform: translateY(-3px); }
@@ -206,7 +206,7 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   .tools button { padding: 4px 8px; font-size: 16px; }
   #title .cast { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 68px; gap: 7px; width: calc(100% + 9vw); padding: 4px 9vw 6px 0; margin-top: auto; overflow-x: auto; scrollbar-width: none; } /* 옆으로 밀어서 고른다 */
   .maps { width: 100%; gap: 7px; }
-  .city #title { background: linear-gradient(#2c426670, #2c426600 46%); }
+  :is(.city, .town) #title { background: linear-gradient(#2c426670, #2c426600 46%); }
   .maps button { flex: 1; padding: 6px 12px 7px; }
   #title { padding-bottom: max(5vh, env(safe-area-inset-bottom)); }
   #friends .cast { gap: 7px; }

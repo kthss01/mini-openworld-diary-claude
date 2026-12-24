@@ -2,8 +2,11 @@
 // 배경은 페이지를 열 때 한 번 정해지고, 바꾸면 페이지를 새로 불러온다.
 
 export const MAPS = {
-  forest: { name: '숲 섬', line: '연못과 풍차, 느린 동물들', where: '섬' },
-  city: { name: '바닷가 도시', line: '골목과 광장, 타는 자동차', where: '도시' },
+  forest: { name: '숲 섬', line: '연못과 풍차, 느린 동물들', where: '섬', elsewhere: '들판 어딘가' },
+  city: { name: '바닷가 도시', line: '골목과 광장, 타는 자동차', where: '도시', elsewhere: '골목 어딘가', intro: '바닷가 도시를 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.', view: '고른 캐릭터가 걸어 다니는 3D 도시',
+    help: [['자동차', '가까이에서 E로 타고 내리기. WASD로 운전, Shift로 빠르게, Space로 경적']] },
+  town: { name: '신설동 골목', line: '오거리와 식당가, 하천 산책', where: '동네', elsewhere: '골목 어딘가', intro: '신설동 골목을 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.', view: '고른 캐릭터가 걸어 다니는 3D 신설동 골목',
+    help: [['스쿠터, 마을버스', '가까이에서 E로 타고 내리기. WASD로 운전, Shift로 빠르게, Space로 경적'], ['동네 이웃', '가까이에서 E로 이야기하기']] },
 };
 const KEY = 'nubi-map', FIRST = 'forest';
 const known = (id) => (Object.hasOwn(MAPS, id) ? id : FIRST); // 목록에 없는 값은 숲으로

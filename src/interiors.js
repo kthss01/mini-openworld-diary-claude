@@ -47,8 +47,9 @@ export class Interiors {
       this.#stand(p.x, ROOM_Y, p.z, door.yaw, door.yaw + Math.PI, 0.4);
     });
   }
-  exit() {
-    const d = this.door;
+  /** to: 들어온 문이 아닌 다른 문으로 나갈 때 (지하철역의 여러 출구) */
+  exit(to = this.door) {
+    const d = to;
     this.sound.puff(420, 0.22, 0.14); this.sound.tone(392, { dur: 0.25, vol: 0.06, type: 'triangle', to: 294 });
     this.#blink(() => {
       this.warp(null);
