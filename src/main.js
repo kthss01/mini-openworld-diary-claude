@@ -437,7 +437,7 @@ async function boot() {
     const live = () => joining === mine || party?.owner === mine;
     try {
       const joined = await net.join(code, {
-        getHello: () => ({ v: 2, look: hero.id, crown: journal.crowned, ready: sync.ready, n: sync.rank }),
+        getHello: () => ({ v: net.VERSION, look: hero.id, crown: journal.crowned, ready: sync.ready, n: sync.rank }),
         getWorld: () => (sync.ready ? { rev: blocks.rev, list: blocks.pack() } : null),
         getState: () => ({ x: state.view.x, y: state.view.y, z: state.view.z, yaw: state.viewYaw, speed: state.paused ? 0 : state.speed, vy: state.vel.y, grounded: state.grounded, swim: state.swim, glide: state.glide, sit: state.sit, write: state.observing > 0, held: state.held, ride: state.ride }),
         on: {
@@ -592,6 +592,7 @@ async function boot() {
   setInterval(() => state.playing && !state.paused && persist(), 15000);
 
   // ── 플레이어 이동 ───────────────────────────
+  cars?.stepAside(state.pos);
   colliders.resolve(state.pos, 0.36); // 저장한 자리에 자동차 같은 것이 서 있을 때
   const floorAt = () => rooms.floorAt(state.pos) ?? Math.max(terrain.heightAt(state.pos.x, state.pos.z), props.floorAt(state.pos.x, state.pos.z, state.pos.y), blocks.floorAt(state.pos.x, state.pos.z, state.pos.y, state.grounded ? 0.55 : 0.12));
   function move(dt) {
@@ -738,10 +739,49 @@ async function boot() {
     }
     return d;
   }
+  // ── 시작 화면 ───────────────────────────
+  const front = { yaw: 0.5, sway: 0.45, shift: 0.17 };
+  const farOnTitle = () => (innerWidth < innerHeight ? 9 : 7.2);
+  /** 시작 화면에서 주인공이 건물이나 나무에 가리지 않는 쪽을 고른다 */
+  function pickFront() {
+    const ray = new THREE.Raycaster(), dir = new THREE.Vector3(), from = new THREE.Vector3(), max = farOnTitle(), cp = Math.cos(0.17), sp = Math.sin(0.17), n = 32;
+    const things = scene.children.filter((o) => o.visible && ![hero.root, sky.group, critters.group, walkers.group, above].includes(o) && !o.isLight);
+    ray.camera = camera;
+    scene.updateMatrixWorld();
+    const seen = [], wide = Array.from({ length: n }, (_, i) => { const yaw = 0.5 + (i / n) * Math.PI * 2; return clearance(max, Math.sin(yaw), Math.cos(yaw), cp, sp); });
+    /** i번째 방향으로 가리는 것 없이 물러날 수 있는 거리 */
+    const free = (i) => seen[i = (i + n) % n] ??= (() => {
+      const yaw = 0.5 + (i / n) * Math.PI * 2, sy = Math.sin(yaw), cy = Math.cos(yaw);
+      let d = wide[i];
+      for (const [side, up] of [[0, 0], [-0.45, -0.5], [0.45, -0.5], [0, 0.75]]) {
+        if (d < 3) break;
+        ray.set(from.set(cam.at.x + cy * side, cam.at.y + up, cam.at.z - sy * side), dir.set(sy * cp, sp, cy * cp));
+        ray.near = 0; ray.far = d;
+        d = Math.min(d, ray.intersectObjects(things, true)[0]?.distance ?? d);
+      }
+      return d;
+    })();
+    let best = -Infinity;
+    // 원래 방향에서 가까운 쪽부터 보고, 좌우로 흔들리는 폭까지 트여 있으면 바로 정한다
+    const order = Array.from({ length: n }, (_, q) => (q % 2 ? (q + 1) / 2 : -q / 2)), walled = (i) => [-2, -1, 0, 1, 2].some((j) => wide[(i + j + n) % n] < max - 0.01);
+    for (const i of [...order.filter((i) => !walled(i)), ...order.filter(walled)]) {
+      let d = free(i);
+      for (const k of [0, 1, 2]) {
+        if (k) d = Math.min(d, free(i - k), free(i + k));
+        const score = d + k * 0.35 - Math.abs(i) * 0.03;
+        if (score > best) { best = score; front.yaw = 0.5 + (i / n) * Math.PI * 2; front.sway = [0.04, 0.2, 0.4][k]; }
+        if (d < max - 0.01) break;
+      }
+      if (front.sway === 0.4 && d >= max - 0.01) break;
+    }
+    state.yaw = state.viewYaw = prev.yaw = front.yaw - 0.3; // 이쪽을 바라보고 선다
+  }
+  /** 주인공이 글과 버튼 오른쪽의 빈자리 가운데에 서도록 */
+  function placeFront() { front.shift = innerWidth > 760 ? clamp((1 + $('cast').getBoundingClientRect().right / innerWidth) / 2 - 0.5, 0, 0.36) : 0; }
   function follow(dt, time) {
     const l = input.look;
     if (!state.playing) {
-      cam.yaw = cam.toYaw = 0.5 + Math.sin(time * 0.06) * 0.45; cam.pitch = cam.toPitch = 0.17; cam.want = innerWidth < innerHeight ? 9 : 7.2;
+      cam.yaw = cam.toYaw = front.yaw + Math.sin(time * 0.06) * front.sway; cam.pitch = cam.toPitch = 0.17; cam.want = farOnTitle();
     } else {
       cam.toYaw -= l.x * 0.0048;
       cam.toPitch = clamp(cam.toPitch + l.y * 0.0038, -0.22, 1.25);
@@ -775,7 +815,7 @@ async function boot() {
     const wide = state.playing && !calm.matches ? smoothstep(WALK + 0.6, RUN, state.speed) * 5 : 0;
     cam.wide = damp(cam.wide, wide, 3, dt);
     camera.fov = cam.fov + cam.wide;
-    if (!state.playing && innerWidth > 760) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
+    if (!state.playing && innerWidth > 760) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * front.shift, 0, innerWidth, innerHeight);
     else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
@@ -879,6 +919,9 @@ async function boot() {
   cam.at.set(state.pos.x, state.pos.y + 1.25, state.pos.z);
   critters.update(0.016, 0, state.pos, 0);
   nature.update(0, state.pos, true);
+  pickFront();
+  placeFront();
+  addEventListener('resize', placeFront);
 
   let last = performance.now(), slow = 0, frames = 0, span = 0;
   renderer.setAnimationLoop((now) => {
@@ -897,7 +940,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, games, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, games, get party() { return party; } };
 }
 
 boot().catch((e) => {

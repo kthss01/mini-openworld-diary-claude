@@ -34,15 +34,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .ready #loading { display: none; }
 /* 캐릭터 고르기 */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.cast { border: 0; padding: 0; min-width: 0; display: flex; gap: 12px; pointer-events: auto; }
+.cast { border: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 96px)); gap: 10px; pointer-events: auto; }
 .cast legend { padding: 0; margin-bottom: 8px; font-size: 21px; font-weight: 700; }
 .cast legend.sr { margin: 0; }
 #title .cast legend { color: var(--paper); text-shadow: 0 1px 8px #2c4266cc, 0 0 2px #2c4266; }
-.cast label { position: relative; flex: 0 1 112px; min-width: 0; padding: 6px 6px 8px; text-align: center; background: var(--paper); border-radius: 14px; cursor: pointer; box-shadow: 0 3px 0 #40394a26; transition: transform .14s; }
+.cast label { position: relative; min-width: 0; padding: 5px 5px 6px; text-align: center; background: var(--paper); border-radius: 14px; cursor: pointer; box-shadow: 0 3px 0 #40394a26; transition: transform .14s; }
 .cast label:hover { transform: translateY(-3px); }
 .cast input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .cast img { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; }
-.cast strong { display: block; margin-top: 5px; font-size: 20px; line-height: 1.15; }
+.cast strong { display: block; margin-top: 3px; font-size: 19px; line-height: 1.15; }
 .cast small { display: none; font-size: 16px; line-height: 1.2; color: var(--soft); }
 .cast label:has(:checked) { background: var(--blue); color: var(--paper); }
 .cast label:has(:checked) small { color: #e4edfa; }
@@ -62,7 +62,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .sheet header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
 .sheet h2 { font-size: 30px; line-height: 1.1; }
 #friends-close { flex: none; min-height: 44px; padding: 4px 18px; font-weight: 700; color: var(--paper); background: var(--coral); border-radius: 10px; }
-#friends .cast label { flex: 1 1 0; }
+#friends .cast { grid-template-columns: repeat(4, 1fr); }
+#friends .cast label { display: grid; grid-template-columns: 58px 1fr; gap: 0 10px; align-content: center; text-align: left; }
+#friends .cast img { grid-row: 1 / 3; }
+#friends .cast strong { align-self: end; margin: 0; }
 #friends .cast small { display: block; }
 .party { margin-top: 20px; padding-top: 16px; border-top: 2px dashed #d5c6a9; }
 .party h3 { font-size: 24px; line-height: 1.2; }
@@ -201,12 +204,13 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   .tag { padding: 7px 14px 7px 8px; }
   .tools { top: 78px; right: auto; left: max(16px, env(safe-area-inset-left)); gap: 6px; }
   .tools button { padding: 4px 8px; font-size: 16px; }
-  #title .cast { gap: 7px; width: 100%; margin-top: auto; }
+  #title .cast { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 68px; gap: 7px; width: calc(100% + 9vw); padding: 4px 9vw 6px 0; margin-top: auto; overflow-x: auto; scrollbar-width: none; } /* 옆으로 밀어서 고른다 */
   .maps { width: 100%; gap: 7px; }
   .city #title { background: linear-gradient(#2c426670, #2c426600 46%); }
   .maps button { flex: 1; padding: 6px 12px 7px; }
   #title { padding-bottom: max(5vh, env(safe-area-inset-bottom)); }
   #friends .cast { gap: 7px; }
+  #friends .cast label { display: block; text-align: center; }
   #friends .cast small { display: none; }
   #party-off { flex-direction: column; align-items: stretch; gap: 12px; }
   .sheet { padding: 16px; max-height: 92dvh; overflow-y: auto; }
@@ -227,9 +231,17 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   .leaf-l header { padding-right: 84px; }
   #stamps { grid-template-columns: repeat(5, 1fr); gap: 8px; }
 }
+@media (max-height: 800px) and (min-width: 761px) {
+  #title { gap: 12px; }
+  #title h1 { font-size: 58px; }
+  #title p { max-width: none; font-size: 20px; }
+  #title .cast { grid-template-columns: repeat(4, 78px); gap: 8px; }
+  #title .cast strong { font-size: 17px; }
+  #start { margin-top: 4px; padding: 9px 28px 10px; }
+}
 @media (max-height: 640px) and (min-width: 761px) {
-  #title h1 { font-size: 46px; }
-  #title .cast label { flex-basis: 78px; }
+  #title h1 { font-size: 44px; }
+  #title h1 br { display: none; }
 }
 @media (max-height: 480px) {
   #title { gap: 8px; padding-top: 12px; padding-bottom: 12px; justify-content: center; }
@@ -237,7 +249,8 @@ kbd { font: 700 20px/1 var(--hand); display: grid; place-items: center; width: 3
   #title h1 br, #title > p:not(#invite):not(#loading), .maps small, #invite small { display: none; }
   #title .cast { margin-top: 0; }
   #title .cast legend { margin-bottom: 4px; }
-  #title .cast label { flex: 0 1 78px; }
+  #title .cast { grid-template-columns: repeat(8, minmax(0, 60px)); gap: 6px; }
+  #title .cast strong { font-size: 14px; }
   #title .maps button { flex: none; }
   #start { margin-top: 0; padding: 7px 26px 8px; }
   .leaf-l h2 { font-size: 28px; }

@@ -7,7 +7,8 @@ import { cleanChat, limiter } from './chat.js';
 // 지금은 플레이어끼리 직접 잇는 P2P(Trystero). 서버 방식으로 바꿀 때는 이 파일만 고친다.
 
 export const MAX_WALKERS = 4;
-const VERSION = 2, SEND_MS = 100, IDLE_MS = 1000, CODE = /^[a-z2-7]{12}$/;
+export const VERSION = 3;
+const SEND_MS = 100, IDLE_MS = 1000, CODE = /^[a-z2-7]{12}$/;
 
 export const FLAG = { grounded: 1, swim: 2, glide: 4, sit: 8, write: 16 };
 

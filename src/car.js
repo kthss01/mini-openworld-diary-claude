@@ -108,6 +108,15 @@ export class Cars {
     car.mesh.rotation.set(car.pitch ?? 0, car.yaw, car.roll ?? 0);
     car.hit.forEach((h, i) => { const k = i ? -0.85 : 0.85; h.x = car.x + Math.sin(car.yaw) * k; h.z = car.z + Math.cos(car.yaw) * k; h.y = car.y; h.off = false; });
   }
+  /** 차에 탄 채 저장했다가 다시 시작하면 차와 겹쳐 서게 된다. 옆으로 비켜 세운다. */
+  stepAside(p) {
+    const car = this.list.find((c) => Math.abs(c.y - p.y) < 2 && c.hit.some((h) => !h.off && Math.hypot(h.x - p.x, h.z - p.z) < h.r + 0.3));
+    if (!car) return;
+    this.now = car; // #free가 이 차는 빼고 막힌 곳을 살피도록
+    const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw), spot = [[1.75, 0], [-1.75, 0], [1.75, -0.8], [-1.75, -0.8], [0, -2.7], [0, 2.7]].map(([a, b]) => [car.x + cs * a + sn * b, car.z - sn * a + cs * b]).find(([x, z]) => this.#free(x, z));
+    this.now = null;
+    if (spot) { p.x = spot[0]; p.z = spot[1]; }
+  }
   near() {
     const p = this.state.pos;
     let best = null, bd = 2.9;

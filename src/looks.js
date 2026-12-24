@@ -34,11 +34,12 @@ function patch(parent, size, color, dir, angle, p = [0, 0, 0]) {
   return part(parent, g, color, p, size.map((v) => v * 1.012));
 }
 
-function eyes(head, size, { x = 0.2, y = 0.035, w = 0.055, h = 0.075 } = {}) {
+function eyes(head, size, { x = 0.2, y = 0.035, w = 0.055, h = 0.075, color = INK, pupil = false } = {}) {
   return [-1, 1].map((s) => {
     const e = pivot(head, [s * x, y, face(size, x, y) - 0.008]);
     e.rotation.y = s * 0.36;
-    part(e, sph, INK, [0, 0, 0], [w, h, 0.03]);
+    part(e, sph, color, [0, 0, 0], [w, h, 0.03]);
+    if (pupil) part(e, sph, INK, [0, -0.002, 0.012], [w * 0.62, h * 0.66, 0.024]);
     part(e, sph, new THREE.MeshBasicMaterial({ color: '#fff' }), [0.016, h * 0.38, 0.024], 0.018);
     return e;
   });
@@ -246,6 +247,137 @@ export const LOOKS = {
         part(e, sph, CORAL, [s * 0.165, -0.47, 0.005], [0.118, 0.135, 0.083], [0, 0, s * 0.28]);
       }));
       return { ears, tail, scarf, eyes: eyes(head, H), ...limbs(rig, { arm: BLUE, paw: CREAM, leg: DEEP, foot: CREAM }) };
+    },
+  },
+  chapssal: {
+    name: '찹쌀이', line: '폭신폭신 구름 털', bg: '#f4c6cf', wag: 1.8, crownY: 0.5,
+    build(rig, body, head) {
+      const FUR = '#fffaf0', SHADE = '#efe3d3', RED = '#b9475a';
+      const H = [0.47, 0.42, 0.42];
+      part(body, sph, FUR, [0, 0, 0], [0.41, 0.44, 0.38]);
+      for (const [x, y, z, r] of [[-0.3, 0, -0.12, 0.2], [0.3, 0, -0.12, 0.2], [0, -0.05, -0.26, 0.22], [-0.17, 0.12, 0.2, 0.19], [0.17, 0.12, 0.2, 0.19], [0, 0.03, 0.25, 0.19]]) part(body, sph, FUR, [x, y, z], r);
+      // 팥색 리본
+      part(body, new THREE.TorusGeometry(0.31, 0.05, 10, 24), RED, [0, 0.33, 0.01], 1, [Math.PI / 2, 0, 0]);
+      const scarf = pivot(body, [0, 0.27, 0.4]);
+      for (const s of [-1, 1]) {
+        part(scarf, sph, RED, [s * 0.125, 0.01, 0.03], [0.12, 0.085, 0.05], [0, 0, s * 0.25]);
+        part(scarf, cap(0.035, 0.12), RED, [s * 0.06, -0.12, 0.03], [1, 1, 0.6], [0, 0, s * 0.35]);
+      }
+      part(scarf, sph, '#d9697a', [0, 0, 0.06], [0.055, 0.06, 0.045]);
+      backpack(body, '#8fb98a', '#6f9d6c', '#fbe3b0', { y: 0.12, s: 0.8 });
+
+      part(head, sph, FUR, [0, 0, 0], H);
+      // 얼굴을 둥글게 감싸는 털 뭉치
+      for (let i = 0; i < 11; i++) { const a = -0.5 + (i / 10) * (Math.PI + 1); part(head, sph, i % 2 ? FUR : SHADE, [Math.cos(a) * 0.41, Math.sin(a) * 0.35 + 0.03, 0.03], i % 2 ? 0.17 : 0.155); }
+      for (const [x, y, z, r] of [[0, 0.36, 0.16, 0.15], [-0.17, 0.32, 0.17, 0.12], [0.17, 0.32, 0.17, 0.12], [0, 0.32, -0.16, 0.22], [-0.2, 0.1, -0.26, 0.24], [0.2, 0.1, -0.26, 0.24]]) part(head, sph, FUR, [x, y, z], r);
+      snout(head, H, { color: FUR, nose: '#4a3a40', w: 0.105, tongue: true });
+      cheeks(head, H, '#f5a7ad', 0.32, -0.075);
+      const ears = [-1, 1].map((s) => ear(head, [s * 0.42, 0.14, 0.04], s, 0.7, (e) => {
+        for (const [x, y, r] of [[0.05, -0.05, 0.12], [0.09, -0.17, 0.125], [0.07, -0.28, 0.1]]) part(e, sph, SHADE, [s * x, y, 0.03], [r, r, r * 0.85]);
+      }));
+      const tail = pivot(body, [0, -0.2, -0.34]);
+      for (const [x, y, z, r] of [[0, 0.12, 0, 0.12], [0.08, 0.23, 0, 0.11], [-0.08, 0.23, 0, 0.11], [0, 0.31, 0, 0.12]]) part(tail, sph, FUR, [x, y, z], r);
+      return { ears, tail, scarf, eyes: eyes(head, H, { x: 0.18, y: 0.05, w: 0.056, h: 0.068 }), ...limbs(rig, { arm: FUR, paw: SHADE, leg: FUR, foot: SHADE, fat: 1.2 }) };
+    },
+  },
+
+  hodu: {
+    name: '호두', line: '씩씩한 큰 귀 짧은 다리', bg: '#b9e0e8', wag: 2.8, crownY: 0.39,
+    build(rig, body, head) {
+      const FUR = '#e8994a', DARK = '#cf7f35', WHITE = '#fffaf0', NAVY = '#40618f';
+      const H = [0.51, 0.41, 0.44];
+      part(body, sph, FUR, [0, -0.03, 0], [0.46, 0.46, 0.42]);
+      part(body, sph, WHITE, [0, -0.01, 0.15], [0.33, 0.39, 0.3]);
+      // 세일러 옷깃
+      part(body, new THREE.CylinderGeometry(0.3, 0.47, 0.2, 32, 1, true), toon({ color: NAVY, side: THREE.DoubleSide }), [0, 0.27, 0.01]);
+      part(body, new THREE.CylinderGeometry(0.442, 0.462, 0.028, 32, 1, true), toon({ color: WHITE, side: THREE.DoubleSide }), [0, 0.212, 0.01]);
+      const scarf = pivot(body, [0, 0.22, 0.44]);
+      part(scarf, sph, '#e2574c', [0, 0, 0.03], [0.06, 0.055, 0.045]);
+      for (const s of [-1, 1]) part(scarf, new THREE.ConeGeometry(0.07, 0.19, 12), '#e2574c', [s * 0.065, -0.1, 0.03], [1, 1, 0.45], [0, 0, s * 0.4]);
+
+      part(head, sph, FUR, [0, 0, 0], H);
+      for (let i = 0; i < 9; i++) { const a = 0.1 + i * 0.1; patch(head, H, WHITE, [0, Math.sin(a), Math.cos(a)], 0.25 - i * 0.019); } // 이마의 흰 줄
+      for (const s of [-1, 1]) patch(head, H, WHITE, [s * 0.5, -0.5, 0.75], 0.46);
+      snout(head, H, { color: WHITE, nose: '#3a2c2a', w: 0.118, out: 0.085, tongue: true });
+      cheeks(head, H, '#f19a80', 0.36, -0.07);
+      const ears = [-1, 1].map((s) => ear(head, [s * 0.29, 0.26, -0.03], s, 0.25, (e) => {
+        part(e, sph, DARK, [s * 0.1, 0.13, 0], [0.17, 0.245, 0.075], [0, 0, -s * 0.5]);
+        part(e, sph, '#f7c1a6', [s * 0.098, 0.12, 0.045], [0.112, 0.175, 0.05], [0, 0, -s * 0.5]);
+      }));
+      // 짧고 동그란 꼬리
+      const tail = pivot(body, [0, -0.18, -0.4]);
+      part(tail, sph, FUR, [0, 0.07, 0], [0.13, 0.14, 0.12]);
+      part(tail, sph, WHITE, [0, 0.15, -0.01], [0.085, 0.08, 0.08]);
+      return { ears, tail, scarf, eyes: eyes(head, H, { x: 0.215, y: 0.05, w: 0.054, h: 0.07 }), ...limbs(rig, { arm: FUR, paw: WHITE, leg: FUR, foot: WHITE, fat: 1.18, x: 0.39 }) };
+    },
+  },
+
+  seori: {
+    name: '서리', line: '눈을 좋아하는 푸른 눈', bg: '#d8cdf0', wag: 1.2, crownY: 0.4,
+    build(rig, body, head) {
+      const FUR = '#5f6d84', DARK = '#4b576c', WHITE = '#fbfaf6', KNIT = '#e8b84a', KNIT2 = '#d29d2f';
+      const H = [0.51, 0.43, 0.45];
+      part(body, sph, FUR, [0, 0, 0], [0.42, 0.47, 0.39]);
+      part(body, sph, WHITE, [0, -0.02, 0.14], [0.28, 0.38, 0.29]);
+      // 굵게 짠 노란 목도리
+      for (const [y, r, c] of [[0.36, 0.3, KNIT], [0.28, 0.34, KNIT2]]) part(body, new THREE.TorusGeometry(r, 0.07, 10, 26), c, [0, y, 0.01], 1, [Math.PI / 2, 0, 0]);
+      const scarf = pivot(body, [-0.2, 0.27, 0.31]);
+      part(scarf, new THREE.BoxGeometry(0.16, 0.34, 0.06), KNIT, [0, -0.17, 0.05], 1, [-0.1, -0.35, 0]);
+      for (const y of [-0.12, -0.22]) part(scarf, new THREE.BoxGeometry(0.165, 0.035, 0.065), KNIT2, [0, y, 0.05], 1, [-0.1, -0.35, 0]);
+
+      part(head, sph, FUR, [0, 0, 0], H);
+      // 하얀 얼굴 무늬
+      for (const s of [-1, 1]) {
+        patch(head, H, WHITE, [s * 0.46, -0.12, 0.95], 0.4);
+        patch(head, H, WHITE, [s * 0.62, -0.55, 0.62], 0.42);
+        part(head, sph, WHITE, [s * 0.16, 0.2, face(H, 0.16, 0.2) - 0.004], [0.06, 0.034, 0.02], [-0.45, s * 0.3, s * 0.45]);
+      }
+      patch(head, H, WHITE, [0, -0.35, 1], 0.42);
+      snout(head, H, { color: WHITE, nose: '#2e2a35', w: 0.108, out: 0.09 });
+      cheeks(head, H, '#f2a7a0', 0.35, -0.09);
+      const tri = new THREE.ConeGeometry(0.155, 0.36, 20);
+      const ears = [-1, 1].map((s) => ear(head, [s * 0.25, 0.32, -0.02], s, 0.25, (e) => {
+        part(e, tri, DARK, [s * 0.03, 0.14, 0], [1, 1, 0.6], [0, 0, -s * 0.14]);
+        part(e, tri, WHITE, [s * 0.03, 0.12, 0.05], [0.6, 0.7, 0.35], [0, 0, -s * 0.14]);
+      }));
+      // 풍성하게 말린 꼬리
+      const tail = pivot(body, [0, -0.2, -0.36]);
+      [[0, 0.06, -0.02, 0.09], [0, 0.18, -0.07, 0.12], [0, 0.32, -0.06, 0.14], [0, 0.43, 0.03, 0.13]].forEach(([x, y, z, r]) => part(tail, sph, FUR, [x, y, z], r));
+      part(tail, sph, WHITE, [0, 0.44, 0.14], [0.1, 0.1, 0.11]);
+      return { ears, tail, scarf, eyes: eyes(head, H, { x: 0.2, y: 0.045, w: 0.055, h: 0.07, color: '#3f7fc4', pupil: true }), ...limbs(rig, { arm: FUR, paw: WHITE, leg: FUR, foot: WHITE, fat: 1.05 }) };
+    },
+  },
+
+  huchu: {
+    name: '후추', line: '수염이 멋진 꼬마 신사', bg: '#f6cda9', wag: 1.1, crownY: 0.38,
+    build(rig, body, head) {
+      const FUR = '#8c8a92', DARK = '#67656f', BEARD = '#f4f0e8', WINE = '#8c3f55', BOW = '#e9bd55';
+      const H = [0.46, 0.42, 0.42];
+      part(body, sph, FUR, [0, 0, 0], [0.4, 0.46, 0.37]);
+      part(body, sph, BEARD, [0, 0.04, 0.14], [0.22, 0.33, 0.265]);
+      // 와인색 조끼와 나비넥타이
+      const vest = new THREE.SphereGeometry(1, 28, 14, Math.PI * 0.6, Math.PI * 1.8, 0.62, 1.42);
+      part(body, vest, toon({ color: WINE, side: THREE.DoubleSide }), [0, 0, 0], [0.435, 0.49, 0.405]);
+      const scarf = pivot(body, [0, 0.27, 0.37]);
+      for (const s of [-1, 1]) part(scarf, new THREE.ConeGeometry(0.085, 0.15, 14), BOW, [s * 0.075, 0, 0.03], [1, 1, 0.5], [0, 0, s * Math.PI / 2]);
+      part(scarf, sph, '#c9923a', [0, 0, 0.05], 0.042);
+
+      part(head, sph, FUR, [0, 0, 0], H);
+      patch(head, H, DARK, [0, 1, -0.15], 0.75);
+      snout(head, H, { color: BEARD, nose: '#2e2a35', w: 0.118, y: -0.1, out: 0.09 });
+      // 양옆으로 갈라진 수염
+      for (const s of [-1, 1]) for (const [x, y, z, a, b, r] of [[0.1, -0.21, 0.4, 0.1, 0.14, 0.3], [0.2, -0.19, 0.34, 0.095, 0.15, 0.55], [0.04, -0.27, 0.36, 0.075, 0.13, 0.1]]) part(head, sph, BEARD, [s * x, y, z], [a, b, 0.085], [0.15, 0, s * r]);
+      // 덥수룩한 눈썹
+      for (const s of [-1, 1]) for (const [x, y, r] of [[0.1, 0.15, 0.052], [0.17, 0.165, 0.058], [0.24, 0.145, 0.05]]) part(head, sph, BEARD, [s * x, y, face(H, x, y) + 0.012], [r * 1.25, r * 0.85, 0.05], [0, 0, -s * 0.3]);
+      cheeks(head, H, '#ee9d8b', 0.335, -0.045);
+      const ears = [-1, 1].map((s) => ear(head, [s * 0.27, 0.3, -0.02], s, 0.45, (e) => { // 끝이 앞으로 접힌 귀
+        part(e, sph, DARK, [s * 0.05, 0.08, 0], [0.12, 0.16, 0.065], [0, 0, -s * 0.3]);
+        part(e, new THREE.ConeGeometry(0.12, 0.22, 16), DARK, [s * 0.1, 0.1, 0.09], [1, 1, 0.5], [2.75, 0, s * 0.35]);
+      }));
+      const tail = pivot(body, [0, -0.12, -0.33]);
+      part(tail, cap(0.055, 0.17), DARK, [0, 0.12, 0]);
+      part(tail, sph, FUR, [0, 0.25, 0], 0.075);
+      return { ears, tail, scarf, eyes: eyes(head, H, { x: 0.18, y: 0.045, w: 0.05, h: 0.062 }), ...limbs(rig, { arm: FUR, paw: BEARD, leg: DARK, foot: BEARD, fat: 1.05, x: 0.35 }) };
     },
   },
 };
