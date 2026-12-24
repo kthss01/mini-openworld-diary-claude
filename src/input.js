@@ -14,6 +14,7 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector('dialog[open]')) return; // 창이 열려 있으면 키는 창이 쓴다
       if (this.enabled && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);

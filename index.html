@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>누비의 들판 수첩</title>
-  <meta name="description" content="누비와 함께 작은 섬을 산책하며 발견한 것을 수첩에 기록하는 3D 오픈월드">
+  <title>들판 수첩</title>
+  <meta name="description" content="강아지 친구와 함께 작은 섬을 산책하며 발견한 것을 수첩에 기록하는 3D 오픈월드">
   <meta name="theme-color" content="#86a5cf">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='6' cy='17' rx='4' ry='9' fill='%236586b8'/%3E%3Cellipse cx='26' cy='17' rx='4' ry='9' fill='%236586b8'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%2386a5cf'/%3E%3Cellipse cx='16' cy='20' rx='5' ry='3.6' fill='%23f7ecd6'/%3E%3Ccircle cx='11.5' cy='15' r='1.6' fill='%2333303d'/%3E%3Ccircle cx='20.5' cy='15' r='1.6' fill='%2333303d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,11 +15,12 @@
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <canvas id="view" aria-label="누비가 걸어 다니는 3D 섬"></canvas>
+  <canvas id="view" aria-label="고른 캐릭터가 걸어 다니는 3D 섬"></canvas>
 
   <main id="title">
-    <h1>누비의<br>들판 수첩</h1>
+    <h1><span id="hero-name">보리</span>의<br>들판 수첩</h1>
     <p>작은 섬을 누비며, 눈에 띈 것을 하나씩 적어 두는 산책.</p>
+    <fieldset class="cast" id="cast"><legend>누구와 나갈까요?</legend></fieldset>
     <button id="start" type="button">산책 나가기</button>
     <p id="loading" role="status">준비하는 중…</p>
   </main>
@@ -27,11 +28,12 @@
   <div id="hud">
     <section class="tag" aria-label="시간과 장소">
       <div class="dial" aria-hidden="true"><i id="hand"></i></div>
-      <div><strong id="place">누비네 언덕집</strong><span id="clock">1일째 오전</span></div>
+      <div><strong id="place">언덕 위의 집</strong><span id="clock">1일째 오전</span></div>
     </section>
 
     <nav class="tools" aria-label="메뉴">
       <button id="btn-journal" type="button">수첩 <b id="count">0/15</b></button>
+      <button id="btn-friends" type="button">친구</button>
       <button id="btn-sit" type="button">쉬기</button>
       <button id="btn-sound" type="button" aria-pressed="true">소리 켜짐</button>
       <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">조작법</button>
@@ -46,6 +48,7 @@
         <dt>E</dt><dd>관찰하기</dd>
         <dt>F</dt><dd>앉아 쉬기 (시간이 빨리 흘러요)</dd>
         <dt>J / M</dt><dd>수첩 / 큰 지도</dd>
+        <dt>C</dt><dd>캐릭터 바꾸기</dd>
       </dl>
       <button id="btn-reset" type="button">처음부터 다시</button>
     </section>
@@ -71,6 +74,12 @@
       </section>
       <section class="leaf-r" id="entry" aria-live="polite"></section>
       <button id="journal-close" type="button">덮기</button>
+    </div>
+  </dialog>
+  <dialog id="friends" aria-labelledby="friends-title">
+    <div class="sheet">
+      <header><h2 id="friends-title">누구와 걸을까요?</h2><button id="friends-close" type="button">이 친구로</button></header>
+      <fieldset class="cast" id="cast-play"><legend class="sr">캐릭터</legend></fieldset>
     </div>
   </dialog>
   <noscript>이 산책은 자바스크립트가 켜져 있어야 시작할 수 있어요.</noscript>
