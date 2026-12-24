@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { rng, paint, merge, toon, fbm } from './util.js';
 import { PLACES } from './data.js';
 
-export const wind = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() } };
+export const wind = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector3() }, uGap: { value: 1.1 } };
 
-/** 인스턴스 재질에 바람 흔들림(과 거리 축소)을 더한다. */
-function windy(mat, { amount, base = 0, fade = null, flat = false }) {
+/** 인스턴스 재질에 바람 흔들림(과 거리 축소)을 더한다. see면 카메라와 주인공 사이를 가리는 부분만 성글게 비친다. */
+function windy(mat, { amount, base = 0, fade = null, flat = false, see = false }) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = wind.uTime;
     sh.uniforms.uCenter = wind.uCenter;
@@ -18,10 +18,19 @@ function windy(mat, { amount, base = 0, fade = null, flat = false }) {
         transformed.z += cos(uTime * 1.3 + ip.z * .23) * sway * .6;
         ${fade ? `transformed *= 1. - smoothstep(${fade[0].toFixed(1)}, ${fade[1].toFixed(1)}, distance(ip.xz, uCenter.xz));` : ''}
       #endif`);
+    if (see) {
+      sh.uniforms.uMe = wind.uMe; sh.uniforms.uGap = wind.uGap;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wAt = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nwAt = instanceMatrix * wAt;\n#endif\nvAt = (modelMatrix * wAt).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 uMe; uniform float uGap;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        vec3 ray = uMe - cameraPosition; float q = clamp(dot(vAt - cameraPosition, ray) / dot(ray, ray), 0., 1.), off = distance(vAt, cameraPosition + ray * q);
+        vec2 px = mod(floor(gl_FragCoord.xy), 4.);
+        float grain = fract(dot(px, vec2(.5, .25)) + dot(floor(px / 2.), vec2(.125, .0625))) * .9 + .05;
+        if (q < .94 && smoothstep(uGap * .6, uGap * 1.3, off) < grain) discard;`);
+    }
     // 양면 재질의 뒷면도 위를 향한 빛을 받게 해서 풀잎이 검게 보이지 않도록 한다
     if (flat) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
   };
-  mat.customProgramCacheKey = () => `windy-${amount}-${base}-${fade}-${flat}`;
+  mat.customProgramCacheKey = () => `windy-${amount}-${base}-${fade}-${flat}-${see}`;
   return mat;
 }
 
@@ -200,7 +209,7 @@ export class Nature {
   constructor(terrain, colliders, plant = null) {
     this.terrain = terrain;
     this.group = new THREE.Group();
-    const leaf = windy(toon({ vertexColors: true }), { amount: 0.02, base: 1.2 });
+    const leaf = windy(toon({ vertexColors: true }), { amount: 0.02, base: 1.2, see: true });
     const soft = windy(toon({ vertexColors: true }), { amount: 0.16, fade: [70, 105] });
     const hard = toon({ vertexColors: true });
     const S = this.sets = {

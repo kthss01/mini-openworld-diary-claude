@@ -4,7 +4,7 @@ import { MAP, MAPS, MAP_TAG, mapFromUrl } from './maps.js';
 import { mountMapPicker } from './map-picker.js';
 import { SUBJECTS, PLACES, START, ELSEWHERE, isNight, timeLabel } from './data.js';
 import { Terrain, SIZE, HALF } from './terrain.js';
-import { Nature, Colliders } from './nature.js';
+import { Nature, Colliders, wind } from './nature.js';
 import { Props } from './props.js';
 import { Critters } from './critters.js';
 import { Sky } from './sky.js';
@@ -884,6 +884,7 @@ async function boot() {
     eye.y = Math.max(eye.y, terrain.heightAt(eye.x, eye.z) + 0.3, 0.3);
     camera.position.copy(eye);
     camera.lookAt(at);
+    wind.uMe.value.copy(at); wind.uGap.value = damp(wind.uGap.value, state.ride ? 2.5 : 1.1, 4, dt); // 나뭇잎이 주인공이나 자동차를 가리지 않게
     rooms.frame(camera, at, dt);
     const wide = state.playing && !calm.matches ? smoothstep(WALK + 0.6, RUN, state.speed) * 5 : 0;
     cam.wide = damp(cam.wide, wide, 3, dt);
