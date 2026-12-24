@@ -66,7 +66,7 @@ class MazeGame {
     this.view = new MazeView(maze);
     this.group.add(this.view.group);
     this.hud = new MazeHud(maze, { onWatch: (d) => this.#nextWatch(d) });
-    this.saved = { pos: state.pos.clone(), view: state.view.clone(), yaw: state.yaw, viewYaw: state.viewYaw, root: hero.root.position.clone(), rootYaw: hero.root.rotation.y };
+    this.saved = { view: state.view.clone(), yaw: state.yaw, viewYaw: state.viewYaw, root: hero.root.position.clone(), rootYaw: hero.root.rotation.y };
     this.avatars = this.players.map((p, i) => new Avatar(this.group, { ...p, hero: i === this.me ? hero : null }));
     this.ghosts = this.match.list.map((p) => new Ghost(pose(p.r)));
     this.poses = this.match.list.map((p) => pose(p.r));
@@ -260,9 +260,8 @@ class MazeGame {
       others: watching ? running.map((i) => ({ x: this.poses[i].x, z: this.poses[i].z, color: this.players[i].color })) : [],
     });
 
-    // 그림자와 하늘이 따라오도록 산책 쪽 상태에도 자리를 알려 둔다
+    // 그림자와 하늘이 따라오도록 보이는 자리만 알려 둔다. state.pos는 저장되는 산책 위치라서 건드리지 않는다.
     state.view.set(target.x, Math.max(target.y, 0), target.z).add(this.origin);
-    state.pos.copy(state.view);
     if (me >= 0) Object.assign(state, { yaw: this.poses[me].yaw, viewYaw: this.poses[me].yaw, speed: this.poses[me].speed });
     state.vel.set(0, 0, 0);
     Object.assign(state, { grounded: true, swim: false, glide: false, sit: false, lift: 0, yawV: 0 });
@@ -304,7 +303,7 @@ class MazeGame {
     for (const a of this.avatars) a.dispose();
     this.view.dispose(); this.hud.dispose();
     this.group.removeFromParent();
-    state.pos.copy(s.pos); state.view.copy(s.view); state.vel.set(0, 0, 0);
+    state.view.copy(s.view); state.vel.set(0, 0, 0);
     Object.assign(state, { yaw: s.yaw, viewYaw: s.viewYaw, speed: 0 });
     hero.em = null; hero.root.visible = true;
     hero.root.position.copy(s.root); hero.root.rotation.y = s.rootYaw;
