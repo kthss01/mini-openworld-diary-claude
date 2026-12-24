@@ -276,7 +276,7 @@ const FIXED = [
   [74, -26, { kind: 'eatery', w: 9, d: 9, floors: 2, wall: '#efe0ea', color: '#4f74ad', stall: 'tables' }, { id: 'town-chicken', name: '바사삭 치킨', room: 'chicken' }],
   [36, -48, { kind: 'eatery', w: 9, d: 9, floors: 2, wall: '#dfe3d6', color: '#8a6a52', stall: 'plants' }, { id: 'town-dabang', name: '옥이네 다방', room: 'dabang' }],
   [-140, 68, { kind: 'eatery', w: 9.5, d: 9, floors: 1, wall: '#f3e2c7', color: '#4f8f8a', stall: 'pyeongsang' }, { id: 'town-super', name: '감나무 슈퍼', room: 'super' }],
-  [-22, 20, { kind: 'eatery', w: 10, d: 10, floors: 3, wall: '#d9e2e6', color: '#6f7fc0', stall: 'parasol' }, { id: 'town-store', name: '밤새 편의점', room: 'store' }],
+  [-10, 30, { kind: 'eatery', w: 10, d: 10, floors: 3, wall: '#d9e2e6', color: '#6f7fc0', stall: 'parasol' }, { id: 'town-store', name: '밤새 편의점', room: 'store' }],
   [12, 128, { kind: 'eatery', w: 10, d: 10, floors: 2, wall: '#f6d9e2', color: '#b5587f', stall: 'plants' }, { id: 'town-clothes', name: '두 번째 옷장', room: 'clothes' }],
   [52, 60, { kind: 'eatery', w: 9.5, d: 9.5, floors: 2, wall: '#e2e6f3', color: '#5570b5', stall: 'crates' }, { id: 'town-goods', name: '모퉁이 잡화점', room: 'goods' }],
 ];
