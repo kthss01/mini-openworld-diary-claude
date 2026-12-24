@@ -3,7 +3,7 @@ import { clamp, damp, lerp, wrapAngle } from './util.js';
 import { Hero } from './hero.js';
 import { Bubble } from './emotes.js';
 import { blockMesh } from './blocks.js';
-import { carMesh, SEAT, CAR_KINDS } from './car.js';
+import { carMesh, seatOf, isBike, pedal, CAR_KINDS, GUESTS } from './car.js';
 
 const INDOORS = 100; // 건물 안은 이보다 높은 곳에 있다. 안과 밖에서는 서로 보이지 않는다.
 
@@ -30,13 +30,19 @@ function nameTag(name, color) {
 /** 같은 방 사람들의 캐릭터. 받은 위치를 살짝 늦춰 이어 그린다. */
 export class Friends {
   /** cars: 이 배경에 서 있는 자동차들. 없으면 null */
-  constructor(cars = null) { this.cars = cars; this.group = new THREE.Group(); this.list = new Map(); }
+  constructor(cars = null) {
+    this.cars = cars; if (cars) cars.walkers = this;
+    this.me = () => 0; this.myRide = () => 0; // 내 번호와, 내가 얻어 탄 차 주인의 번호 (main.js가 정한다)
+    this.group = new THREE.Group(); this.list = new Map();
+  }
+  /** n번이 모는 차에 얻어 탄 사람들의 번호. 순서가 곧 자리라서 모든 화면에서 같다. */
+  crew(n) { return [...[...this.list.values()].filter((f) => f.on === n).map((f) => f.n), ...(this.myRide() === n ? [this.me()] : [])].sort((a, b) => a - b); }
   get count() { return this.list.size; }
   /** 지금 보이는 사람들 */
   get here() { return [...this.list.values()].filter((f) => f.group.visible); }
 
   /** 새로 온 사람이면 true */
-  hello(id, { look, crown, n }) {
+  hello(id, { look, crown, n, on = 0, wear = '' }) {
     let f = this.list.get(id);
     const isNew = !f;
     if (isNew) {
@@ -49,7 +55,7 @@ export class Friends {
       this.list.set(id, f);
     } else if (f.hero.id !== look) { f.hero.wear(look); f.hero.land(6); }
     f.hero.setCrown(crown);
-    f.n = n;
+    f.n = n; f.on = on; f.hero.dress(wear);
     this.#label();
     return isNew;
   }
@@ -140,7 +146,9 @@ export class Friends {
         f.pitch = damp(f.pitch, run > 0.15 ? -Math.atan2(b.y - a.y, run) : f.pitch, 8, dt);
         f.car.rotation.set(f.pitch, f.yaw, 0);
         for (const w of f.car.userData.wheels) w.rotation.x += (v * dt) / 0.38;
-        f.hero.root.position.set(...SEAT).applyEuler(f.car.rotation);
+        f.hero.root.position.set(...seatOf(ride - 1)).applyEuler(f.car.rotation);
+        f.v = v; f.spin = ((f.spin ?? 0) + v * dt * 1.5) % 6.2832;
+        if (isBike(ride - 1)) pedal(f.hero, f.spin);
       }
       // 이름표는 멀어져도 읽을 수 있게 조금씩 커진다
       if (f.held !== s.held) { f.held = s.held; f.hero.hold(s.held ? blockMesh(s.held - 1) : null); }
@@ -149,6 +157,21 @@ export class Friends {
       f.tag.scale.set(size * 1.6, size * 0.5, 1);
       f.tag.position.y = (s.glide ? 2.85 : 2.25) - (s.sit ? 0.2 : 0) + (ride ? 0.35 : 0) + size * 0.2;
       f.bubble.update(dt, f.tag.position.y + size * 0.22, far, calm);
+    }
+  }
+
+  /** 얻어 탄 친구들을 차 위의 자리로 옮긴다. 차들이 모두 움직인 다음에 부른다. */
+  seatGuests() {
+    for (const f of this.list.values()) {
+      if (!f.on && !f.seated) continue;
+      const mine = f.on === this.me(), host = mine ? null : [...this.list.values()].find((o) => o.n === f.on), car = !f.on || !f.group.visible ? null : mine ? this.cars?.now?.mesh : host?.group.visible && host.car;
+      const kind = mine ? this.cars?.now?.kind : (host?.ride ?? 0) - 1, seat = car && GUESTS[kind]?.[this.crew(f.on).indexOf(f.n)];
+      if (!seat) { if (f.seated) { f.seated = false; f.hero.root.rotation.set(0, f.yaw ?? 0, 0); } continue; }
+      f.seated = true;
+      car.updateWorldMatrix(true, false);
+      f.group.position.set(...seat).applyMatrix4(car.matrixWorld);
+      car.getWorldQuaternion(f.hero.root.quaternion);
+      if (kind === 7) pedal(f.hero, mine ? this.cars.spin ?? 0 : host.spin ?? 0);
     }
   }
 }

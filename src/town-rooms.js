@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { paint } from './util.js';
 import { person } from './town-people.js';
+import { Hero } from './hero.js';
+import { SLOTS } from './wear.js';
+import { part } from './looks.js';
 import { PLANS, Room, rectShell, doorway, windowAt, chair, plant, pendant, picture, shelf, puffs, next, chime } from './rooms.js';
 
 // 신설동 골목에서 들어갈 수 있는 곳들의 안쪽. 방 가운데가 (0, 0), 문은 -z 쪽 벽, 들어서면 +z를 본다.
@@ -267,6 +270,70 @@ function store() {
   return R;
 }
 
+// ── 옷가게와 잡화점 ───────────────────────────
+/** 진열한 물건 하나. slot은 모자(0), 등(4), 손(5)처럼 혼자 놓을 수 있는 칸 */
+function ware(R, slot, n, x, y, z, yaw = 0, s = 1) {
+  const g = new THREE.Group();
+  SLOTS[slot].items[n].build(null, part, g);
+  g.position.set(x, y, z); g.rotation.y = yaw; g.scale.setScalar(s); R.group.add(g);
+}
+/** 옷을 입고 서 있는 마네킹 */
+function model(R, look, code, x, z, yaw) {
+  const h = new Hero(look); h.dress(code); h.blink = 9; h.update(0.2, { speed: 0, vy: 0, yaw: 0, grounded: true, calm: true });
+  h.root.position.set(x, 0.34, z); h.root.rotation.y = yaw; R.group.add(h.root);
+  R.put([paint(cyl(0.72, 0.8, 0.34, 24), PALE, { p: [0, 0.17, 0], top: CREAM })], x, z); R.round(x, z, 0.78, 2);
+}
+/** 옷걸이에 걸린 옷들 */
+function rack(R, x, z, yaw, colors) {
+  const n = colors.length, w = n * 0.34 + 0.4;
+  R.put([paint(cyl(0.035, 0.035, w, 8), STEEL, { p: [0, 1.75, 0], r: [0, 0, Math.PI / 2] }), ...[-1, 1].flatMap((s) => [paint(cyl(0.035, 0.035, 1.75, 8), STEEL, { p: [s * w / 2, 0.88, 0] }), paint(box(0.08, 0.06, 0.8), STEEL, { p: [s * w / 2, 0.04, 0] })]),
+    ...colors.flatMap((c, i) => { const u = -w / 2 + 0.4 + i * 0.34; return [paint(box(0.13, 0.75, 0.66), c, { p: [u, 1.2, 0], top: '#fffaf0' }), paint(box(0.1, 0.3, 0.98), c, { p: [u, 1.42, 0] }), paint(ring(0.05, 0.012), STEEL, { p: [u, 1.68, 0] })]; })], x, z, yaw);
+  R.solid(x, z, w, 0.8, 1.7, { yaw });
+}
+/** 거울. 앞에 서면 옷장이 열린다 */
+function mirror(R, x, z, yaw) {
+  R.put([paint(box(1.7, 2.7, 0.12), WOOD, { p: [0, 1.4, 0], top: OAK })], x, z, yaw); R.glow([paint(box(1.45, 2.42, 0.02), '#cfe6ee', { p: [0, 1.42, 0.07], top: '#f3fbfb' }), paint(box(0.1, 1.7, 0.01), '#ffffff', { p: [-0.35, 1.5, 0.085], r: [0, 0, -0.35] })], x, z, yaw);
+  R.use(x + Math.sin(yaw) * 1.1, z + Math.cos(yaw) * 1.1, '거울 앞에서 갈아입기', (I) => I.shop?.('closet'), { r: 1.3 });
+}
+function counter(R, x, z, label, kind) {
+  R.put([paint(box(3.4, 1, 0.9), '#b9826a', { p: [0, 0.5, 0], top: '#d9a68a' }), paint(box(3.6, 0.09, 1.05), CREAM, { p: [0, 1.04, 0] }), paint(box(0.62, 0.34, 0.46), MINT, { p: [-1.1, 1.26, 0] }), paint(box(0.5, 0.26, 0.05), CREAM, { p: [-1.1, 1.5, 0.1], r: [-0.3, 0, 0] }), ...[0, 1, 2].map((i) => paint(box(0.42, 0.13, 0.34), ['#f2a7b6', '#f0c66a', '#8fb0de'][i], { p: [1.05, 1.15 + i * 0.13, 0], r: [0, i * 0.2, 0] }))], x, z);
+  R.solid(x, z, 3.5, 1, 1.1); R.use(x, z - 1.15, label, (I) => I.shop?.(kind), { r: 1.7 });
+}
+function clothes() {
+  const R = new Room({ w: 13, d: 11, h: 4.1 });
+  rectShell(R, { wall: '#f8dfe4', wallTop: '#fff3f0', low: '#d99aa8', trim: '#9c6b5c', floor: ['#dcb890', '#d2ac82'], roof: '#fff8f0' });
+  doorway(R, '#b5587f', false); R.lamp = { p: [0, 3.2, 0], color: '#ffdcb4', power: 19 };
+  counter(R, 0, 3.6, '옷과 모자 고르기', 'clothes');
+  host(R, 0, 4.7, Math.PI, ['옷가게 주인', 'rabbit', 'shopper', '어서 오세요. 옷이 먼저 고르기도 하고, 사람이 먼저 고르기도 해요.', '단추가 하나 없으면 다른 색으로 달아 드려요. 그게 더 예뻐요.', '색동 저고리는 제 할머니의 솜씨예요.'], { at: [1.5, 2.4], r: 1 });
+  model(R, 'pati', '103200', -4.9, 2.6, Math.PI * 0.78); model(R, 'seori', '702300', 4.9, 2.6, -Math.PI * 0.78); model(R, 'chapssal', '604100', -4.9, -3.4, Math.PI * 0.3);
+  rack(R, -4.6, -0.4, 0, ['#d65f4c', '#f5c33c', '#8fb98a', '#5b7fb5', '#f2a7b6', '#fffaf0']); rack(R, 4.4, -0.6, 0, ['#4f74ad', '#e8b84a', '#a8465a', '#7cc2ac', '#c9b48c']);
+  R.put([paint(box(2.6, 0.8, 1.3), '#c9826a', { p: [0, 0.4, 0], top: PALE })], 0, -0.6); R.solid(0, -0.6, 2.6, 1.3, 0.85);
+  [0, 1, 2, 6, 7, 10].forEach((n, i) => ware(R, 0, n, -0.85 + (i % 3) * 0.85, 0.86, -0.9 + Math.floor(i / 3) * 0.62, 0.3, 0.62));
+  mirror(R, 6.38, -3.4, -Math.PI / 2);
+  sheet(R, 0, 2.9, 5.42, Math.PI, 4.6, 0.9, ['두 번째 옷장', '헌 옷에도 새날이 있어요'], { bg: '#b5587f', head: '#ffffff', fg: '#ffe3ea', frame: CREAM });
+  windowAt(R, -3.9, 2.3, -5.45, 0, 3, 1.8, 'town'); windowAt(R, 3.9, 2.3, -5.45, 0, 3, 1.8, 'town'); pendant(R, -2.6, 3, 0.6, '#b5587f'); pendant(R, 2.6, 3, 0.6, '#b5587f'); plant(R, 5.8, 4.8, 1, CORAL);
+  return R;
+}
+function goods() {
+  const R = new Room({ w: 12.5, d: 10.5, h: 4 });
+  rectShell(R, { wall: '#dfe6f5', wallTop: '#f6f8ff', low: '#8fa3d0', trim: '#8a6a52', floor: ['#cdb79a', '#c3ac8e'], roof: '#fbf7ee' });
+  doorway(R, '#5570b5', false); R.lamp = { p: [0, 3.1, 0], color: '#ffdfb0', power: 19 };
+  counter(R, 0, 3.4, '안경과 소품 고르기', 'goods');
+  host(R, 0, 4.45, Math.PI, ['잡화점 주인', 'raccoon', 'grandpa', '없는 것 빼고 다 있다네. 있는 것 중에 고르게나.', '날개는 반품이 안 돼. 다들 돌려주러 와서는 도로 메고 가거든.', '풍선은 비행기 표가 아니라네. 여러 번 말했어.'], { at: [1.5, 2.2], r: 1 });
+  // 벽의 진열대: 등에 메는 것과 손에 드는 것
+  for (const [x, yaw, slot, list] of [[-5.85, Math.PI / 2, 4, [0, 2, 3, 4]], [5.85, -Math.PI / 2, 5, [1, 2, 4, 5, 6]]]) {
+    R.put([paint(box(6.4, 2.9, 0.12), WOOD, { p: [0, 1.6, -0.2], top: OAK }), paint(box(6.4, 0.1, 0.8), OAK, { p: [0, 0.8, 0.1], top: PALE }), paint(box(6.4, 0.75, 0.7), '#a5795a', { p: [0, 0.4, 0.05] })], x, 0.2, yaw); R.solid(x, 0.2, 6.4, 0.9, 2.6, { yaw });
+    list.forEach((n, i) => { const u = (i - (list.length - 1) / 2) * 1.4; ware(R, slot, n, x + Math.sin(yaw) * (slot === 4 ? 0.12 : 0.2), slot === 4 ? 1.7 : 1.02, 0.2 - Math.sin(yaw) * u, slot === 4 ? yaw + Math.PI : yaw, slot === 4 ? 1.15 : 1.1); });
+  }
+  model(R, 'hodu', '020025', -3.9, -3.2, 0.5); model(R, 'jogak', '010031', 3.9, -3.2, -0.5);
+  R.put([paint(cyl(1.05, 1.15, 0.85, 26), '#c9826a', { p: [0, 0.42, 0], top: PALE }), paint(cyl(1.12, 1.12, 0.06, 26), CREAM, { p: [0, 0.87, 0] })], 0, -0.7); R.round(0, -0.7, 1.15, 0.92);
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5; ware(R, 5, 0, Math.sin(a) * 0.5, 1.05, -0.7 + Math.cos(a) * 0.5, a, 0.8); }
+  mirror(R, -3.4, 5.1, Math.PI);
+  sheet(R, 0.4, 2.85, 5.17, Math.PI, 4.2, 0.9, ['모퉁이 잡화점', '어제 찾던 것이 오늘 있어요'], { bg: '#5570b5', head: '#ffffff', fg: '#dfe8ff', frame: CREAM });
+  windowAt(R, -3.7, 2.3, -5.2, 0, 2.8, 1.8, 'town'); windowAt(R, 3.7, 2.3, -5.2, 0, 2.8, 1.8, 'town'); pendant(R, -2.4, 3, 0.4, '#5570b5'); pendant(R, 2.4, 3, 0.4, '#5570b5'); plant(R, 5.5, 4.5, 1, MINT);
+  return R;
+}
+
 // ── 한옥 방 ───────────────────────────
 function hanokRoom() {
   const R = new Room({ w: 11.5, d: 9.5, h: 3.7 });
@@ -350,4 +417,4 @@ function station() {
   return R;
 }
 
-Object.assign(PLANS, { gukbap, gopchang, bunsik, chicken, dabang, super: superMart, store, hanok: hanokRoom, station });
+Object.assign(PLANS, { gukbap, gopchang, bunsik, chicken, dabang, super: superMart, store, clothes, goods, hanok: hanokRoom, station });

@@ -54,7 +54,34 @@ export const FOODS = {
   samgak: { name: '삼각김밥', fill: 24, how: 'bite', hint: '편의점 냉장고에 세모난 것들이 줄 서 있어요.', note: '1번, 2번, 3번 순서대로 뜯었다. 그래도 김 한 조각은 봉지에 남았다.' },
   ramyeon: { name: '컵라면', fill: 38, how: 'spoon', sit: true, hint: '편의점 창가에서 물을 붓고 조금만 기다리면 돼요.', note: '삼 분은 길고, 먹는 시간은 짧다. 국물까지 마시고 나서야 시계를 봤다.' },
   gam: { name: '단감', fill: 15, how: 'bite', crisp: true, hint: '감나무집 대청마루에 깎아 둔 접시가 있어요.', note: '사각사각. 마당의 까치 몫으로 하나는 남겨 두었다.' },
+
+  // ── 신설동 먹자골목 ───────────────────────────
+  naengmyeon: { name: '냉면', fill: 44, how: 'spoon', sit: true, hint: '살얼음 동동. 냉면집 앞의 그림판을 찾아보세요.', note: '첫 모금에 이마가 찡했다. 가위로 자를지 말지는 매번 고민이다.' },
+  jjukkumi: { name: '주꾸미볶음', fill: 46, how: 'spoon', sit: true, hint: '신설동 골목의 빨갛고 매콤한 명물이에요.', note: '여덟 개의 다리가 모두 매웠다. 콩나물이 없었으면 큰일 날 뻔했다.' },
+  gopchang: { name: '곱창구이', fill: 48, how: 'bite', sit: true, hint: '불판에서 지글지글 소리가 나는 집에 있어요.', note: '지글지글이 조용해지면 먹을 때다. 기다리는 동안 침을 세 번 삼켰다.' },
+  dakhanmari: { name: '닭한마리', fill: 56, how: 'spoon', sit: true, hint: '양푼 냄비에 통째로 들어앉아 있어요.', note: '이름처럼 정말 한 마리였다. 국물에 칼국수까지 넣고 나니 저녁이 되었다.' },
+  gamjatang: { name: '감자탕', fill: 58, how: 'spoon', sit: true, hint: '들깨 냄새가 나는 커다란 뚝배기를 찾아보세요.', note: '감자를 찾다가 뼈를 먼저 만났다. 감자는 맨 밑에서 얌전히 기다리고 있었다.' },
+  samgyeop: { name: '삼겹살', fill: 52, how: 'bite', sit: true, hint: '고깃집 앞을 지나면 저절로 걸음이 느려져요.', note: '상추, 고기, 마늘, 쌈장. 한입에 넣으려다 볼이 풍선이 되었다.' },
+  galbi: { name: '돼지갈비', fill: 52, how: 'bite', sit: true, hint: '숯불 연기가 피어오르는 집에 있어요.', note: '달콤한 양념이 숯불에 닿아 치익. 뼈에 붙은 마지막 한 점까지 다녀왔다.' },
+  jokbal: { name: '족발과 보쌈', fill: 50, how: 'bite', sit: true, hint: '윤기가 반지르르한 접시를 찾아보세요.', note: '새우젓을 콕 찍었다. 반지르르한 것이 거울 같아서 내 얼굴이 비쳤다.' },
+  hoe: { name: '모둠회', fill: 38, how: 'bite', sit: true, hint: '수조가 있는 횟집에 있어요.', note: '접시 위에 작은 바다가 놓였다. 초장은 노을 색이었다.' },
+  chobap: { name: '초밥', fill: 32, how: 'bite', hint: '밥 위에 이불을 덮은 작은 것들이에요.', note: '다들 이불을 덮고 누워 있다. 깨우지 않으려고 살살 집었다.' },
+  budae: { name: '부대찌개', fill: 54, how: 'spoon', sit: true, hint: '소시지와 라면이 함께 끓고 있어요.', note: '햄이 몇 개인지 세다가 라면이 다 익었다. 라면부터 건지는 것이 순서다.' },
+  jjajang: { name: '짜장면', fill: 46, how: 'spoon', sit: true, hint: '빨간 간판의 중국집에서 만날 수 있어요.', note: '깨끗하게 먹겠다고 다짐했다. 다 먹고 거울을 보니 수염이 나 있었다.' },
+  jjamppong: { name: '짬뽕', fill: 48, how: 'spoon', sit: true, hint: '빨간 국물 위에 홍합이 입을 벌리고 있어요.', note: '홍합이 모두 입을 벌리고 노래하는 것 같았다. 매워서 나도 입을 벌렸다.' },
+  pajeon: { name: '파전', fill: 36, how: 'bite', crisp: true, sit: true, hint: '비 오는 날 더 바삭한 소리가 나요.', note: '가장자리가 제일 바삭하다. 빗소리랑 부치는 소리는 정말 닮았다.' },
+  sundae: { name: '순대', fill: 34, how: 'bite', hint: '김이 오르는 찜솥에서 썰어 줘요.', note: '소금에 콕, 쌈장에도 콕. 동네마다 찍는 것이 다르다니 재미있다.' },
+  pizza: { name: '피자', fill: 40, how: 'bite', hint: '화덕 냄새가 나는 집, 세모난 한 조각.', note: '치즈가 끝없이 늘어났다. 팔을 다 뻗었는데도 이어져 있어서 한 바퀴 돌았다.' },
+  burger: { name: '햄버거', fill: 40, how: 'bite', hint: '빵 사이에 이층집이 들어 있어요.', note: '한입에 모든 층을 먹는 것이 목표였다. 토마토가 먼저 도망쳤다.' },
+  toast: { name: '길거리 토스트', fill: 30, how: 'bite', crisp: true, hint: '철판 앞에서 설탕을 솔솔 뿌려 줘요.', note: '달걀에 설탕을 뿌린다고? 의심해서 미안했다. 두 번 사과하고 다 먹었다.' },
+  coffee: { name: '커피', fill: 9, how: 'sip', hint: '골목마다 커피 향이 나는 작은 가게가 있어요.', note: '어른들은 이걸 마시고 잠에서 깬다고 한다. 나는 향기만으로 벌써 깼다.' },
+  kkwabaegi: { name: '꽈배기', fill: 22, how: 'bite', hint: '설탕 옷을 입고 몸을 배배 꼬고 있어요.', note: '부끄러워서 몸을 꼬는 줄 알았다. 원래 그런 성격이라고 한다.' },
+  tteok: { name: '시루떡', fill: 28, how: 'bite', hint: '떡방앗간에서 하얀 김이 올라와요.', note: '이사 온 이웃이 나눠 주는 떡이라고 한다. 팥고물만큼 정이 두툼하다.' },
 };
+
+/** 값(원). 적지 않은 음식은 배가 차는 만큼으로 정한다. 숲에서 난 것과 나눔 바구니는 값을 받지 않는다. */
+const PRICE = { bungeo: 1000, hotteok: 1500, fishcake: 1000, hadeu: 1000, dalgona: 500, samgak: 1200, ramyeon: 1500, hobbang: 1300, candy: 500, coffee: 2500, kkwabaegi: 1000, tteok: 2000, gimbap: 3000, toast: 3000, chicken: 9000, hoe: 9000, sikhye: 1500, ssanghwa: 4000 };
+export const priceOf = (id) => PRICE[id] ?? Math.max(1000, Math.round((FOODS[id].fill * 140) / 500) * 500);
 
 const BACK = Math.PI; // 뒤로 돌아선 방향
 /**
@@ -96,21 +123,30 @@ export const SPOTS = {
     { food: ['saltbread', 'creambread', 'castella'], look: 'table', room: 'city-bakery-shop', at: [-3.1, 1.3], yaw: BACK / 2, label: '빵 고르기' },
     { food: ['candy', 'juice'], look: 'table', room: 'city-shop', at: [-3.1, 1.3], yaw: BACK / 2, color: '#7cc2ac', label: '간식 고르기' },
   ],
+  // 신설동의 수레와 가게 앞 자리는 새로 지을 때마다 달라질 수 있어서 town.js가 정한다 (props.menus)
   town: [
-    { food: 'bungeo', look: 'none', at: [57.9, -85.7], r: 2.4, verb: '받기' },
-    { food: ['fishcake', 'gimbap', 'mandu'], look: 'none', at: [67.7, -5.2], r: 2.8, label: '포장마차 차림표 보기', name: '한 그릇만 더' },
-    { food: ['tteokbokki', 'hotteok', 'kalguksu'], look: 'none', at: [-27.9, 68.4], r: 2.8, label: '포장마차 차림표 보기', name: '달 뜨면 여는 집' },
-    { food: 'fishcake', look: 'none', at: [53.9, 42.7], r: 2.2, verb: '받기' },
-    { food: ['mandarin', 'apple', 'corn'], look: 'stall', at: [73.8, 99.8], yaw: Math.PI, label: '과일 고르기', name: '시장 과일 가게' },
     { food: ['bibimbap', 'gukbap'], look: 'none', room: 'gukbap', at: [-1.2, 3.4], r: 1.3, label: '오늘의 차림표 보기' },
     { food: ['gimbap', 'mandu'], look: 'none', room: 'bunsik', at: [3, 2.1], r: 1, label: '분식 더 고르기' },
   ],
 };
 /** 방 안의 원래 물건으로 먹는 음식 (rooms.js의 I.eat). 지도와 맛 수첩이 알 수 있게 적어 둔다: [음식, 방 종류] */
 export const SERVED = { forest: [['tea', 'home']], city: [['cocoa', 'cafe'], ['soup', 'apartment']],
-  town: [['gukbap', 'gukbap'], ['bokkeumbap', 'gopchang'], ['tteokbokki', 'bunsik'], ['chicken', 'chicken'], ['ssanghwa', 'dabang'], ['hadeu', 'super'], ['dalgona', 'super'], ['hobbang', 'store'], ['samgak', 'store'], ['ramyeon', 'store'], ['gam', 'hanok'], ['sikhye', 'station']] };
+  town: [['gukbap', 'gukbap'], ['bokkeumbap', 'gopchang'], ['tteokbokki', 'bunsik'], ['chicken', 'chicken'], ['ssanghwa', 'dabang'], ['hadeu', 'super'], ['dalgona', 'super'], ['hobbang', 'store'], ['samgak', 'store'], ['ramyeon', 'store'], ['gam', 'hanok'], ['sikhye', 'station'],
+    ...['bungeo', 'fishcake', 'mandu', 'hotteok', 'kalguksu', 'mandarin', 'apple', 'corn', 'naengmyeon', 'jjukkumi', 'gopchang', 'dakhanmari', 'gamjatang', 'samgyeop', 'galbi', 'jokbal', 'hoe', 'chobap', 'budae', 'jjajang', 'jjamppong', 'pajeon', 'sundae', 'pizza', 'burger', 'toast', 'coffee', 'kkwabaegi', 'tteok'].map((id) => [id, 'street'])] };
 
 export const known = (id) => typeof id === 'string' && Object.hasOwn(FOODS, id);
 export const menuOf = (spot) => [spot.food].flat();
+/** 가게 이름으로 정하는 차림표. 차림과 값은 놀이를 위해 지어낸 것이고, 실제 가게의 것이 아니다. 위에서부터 처음 맞는 줄을 쓴다. */
+const MENUS = [
+  [/밀면|냉면/, ['naengmyeon', 'mandu', 'kalguksu']], [/쭈꾸미|주꾸미|낙지|아구|코다리/, ['jjukkumi', 'bokkeumbap', 'pajeon']], [/곱창|막창|익골/, ['gopchang', 'bokkeumbap', 'jjukkumi']],
+  [/닭한마리|닭국수|삼계|닭갈비|닭발|닭/, ['dakhanmari', 'bokkeumbap', 'kalguksu']], [/감자탕|해장국|어머니|대성집/, ['gamjatang', 'gukbap', 'bokkeumbap']], [/부대찌개|찌개/, ['budae', 'ramyeon', 'bokkeumbap']],
+  [/순대/, ['sundae', 'gukbap', 'tteokbokki']], [/족발|보쌈/, ['jokbal', 'kalguksu', 'pajeon']], [/장어|메기|갈치|생선|매운탕|어죽/, ['gukbap', 'hoe', 'bokkeumbap']], [/갈비|숯불|한우|고기|육전|육회|화로|돼지|돈|삼|양꼬치|염소|뚜껑/, ['galbi', 'samgyeop', 'naengmyeon']], [/홍어|횟집|복집|수산|활어/, ['hoe', 'jjamppong', 'chobap']],
+  [/스시|초밥|일식|참치/, ['chobap', 'hoe', 'ramyeon']], [/반점|짬뽕|북경|대성각|중화|짜장|각$/, ['jjajang', 'jjamppong', 'mandu']], [/파전|포차|막걸리|황산벌|통골뱅이|전$/, ['pajeon', 'fishcake', 'tteokbokki']], [/피자/, ['pizza', 'chicken', 'juice']],
+  [/햄버거/, ['burger', 'juice', 'icecream']], [/토스트/, ['toast', 'juice', 'coffee']], [/커피|카페|다방|찻집/, ['coffee', 'cake', 'cocoa']], [/아이스크림/, ['icecream', 'juice', 'cake']], [/빵|제과|베이커리|베이글|샌디/, ['creambread', 'saltbread', 'castella']],
+  [/꽈배기|도넛/, ['kkwabaegi', 'hotteok', 'coffee']], [/떡방|떡집|방앗간/, ['tteok', 'sikhye', 'hotteok']], [/만두/, ['mandu', 'kalguksu', 'hobbang']], [/김밥|분식|떡볶이|도시락/, ['gimbap', 'tteokbokki', 'fishcake']], [/치킨|통닭|호프/, ['chicken', 'tteokbokki', 'juice']],
+  [/국수|칼국/, ['kalguksu', 'mandu', 'pajeon']], [/추어탕|국밥|설렁|곰탕|탕$/, ['gukbap', 'gamjatang', 'mandu']], [/덮밥|비빔/, ['bibimbap', 'bokkeumbap', 'mandu']],
+];
+const HOME = [['bibimbap', 'gukbap', 'mandu'], ['gukbap', 'jjukkumi', 'pajeon'], ['kalguksu', 'bibimbap', 'gamjatang'], ['galbi', 'budae', 'bibimbap']];
+export const menuFor = (name) => MENUS.find(([re]) => re.test(name))?.[1] ?? HOME[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % HOME.length];
 /** 그 배경에서 먹을 수 있는 음식들 */
 export const foodsIn = (map) => [...new Set([...(SPOTS[map] ?? []).flatMap(menuOf), ...(SERVED[map] ?? []).map((s) => s[0])])].filter(known);

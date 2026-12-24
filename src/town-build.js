@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { paint, rng } from './util.js';
 import { Kit } from './city-build.js';
+import { FOODS, menuFor, priceOf } from './food-data.js';
 
 // 우리 동네 건물의 생김새: 빌라, 상가, 식당, 단층집, 한옥, 아파트, 학교. 자리는 town-plan.js가 정한다.
 const CREAM = '#fff8ea', BASE = '#a89f95', GREEN = '#7dbb92', GOLD = '#f5d480';
@@ -60,7 +61,39 @@ export class Boards {
   }
 }
 
-// 모두 지어낸 이름: [이름, 세로 간판 글]
+/** 음식점 앞의 음식 그림판. 음식마다 그림, 이름, 값이 적힌 카드 한 장이고, 그림은 게임을 열 때 음식 모형을 찍은 것이다. */
+const CARDS = Object.keys(FOODS), CC = 10, CW = 204, CH = 255, CR = Math.ceil(CARDS.length / CC);
+export class FoodCards {
+  constructor() {
+    this.cv = document.createElement('canvas'); this.cv.width = CC * CW; this.cv.height = CR * CH;
+    this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
+    this.mat = new THREE.MeshBasicMaterial({ map: this.tex });
+  }
+  /** 건물 앞면(z)에 카드 한 장. (x, y)는 가운데, w는 너비 */
+  put(kit, frame, id, x, y, z, w) {
+    const i = CARDS.indexOf(id), h = w * (CH / CW), u = ((i % CC) * CW) / this.cv.width, v = 1 - (Math.floor(i / CC) * CH) / this.cv.height, U = u + CW / this.cv.width, V = v - CH / this.cv.height;
+    kit.frame(frame.ox, frame.oy, frame.oz); kit.cs = frame.cs; kit.sn = frame.sn;
+    kit.quad([x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z], [0, 0, 1], '#ffffff');
+    kit.uv.push(u, V, U, V, U, v, u, V, U, v, u, v);
+    return h;
+  }
+  async draw(pictures) {
+    const g = this.cv.getContext('2d'), load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+    const images = await Promise.all(CARDS.map((id) => load(pictures[id])));
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    CARDS.forEach((id, i) => {
+      const x = (i % CC) * CW, y = Math.floor(i / CC) * CH, back = ['#ffe9b8', '#ffd9c2', '#e3efd0', '#d8ebf0'][i % 4];
+      g.fillStyle = '#fffaf0'; g.fillRect(x, y, CW, CH); g.fillStyle = back; g.fillRect(x + 7, y + 7, CW - 14, 176);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x + CW / 2, y + 102, 84, 70, 0, 0, 7); g.fill();
+      if (images[i]) g.drawImage(images[i], 12, 12, 136, 136, x + 12, y + 6, 180, 180);
+      g.fillStyle = '#40394a'; g.font = '700 34px Gaegu, "Malgun Gothic", sans-serif'; g.fillText(FOODS[id].name, x + CW / 2, y + 204, CW - 16);
+      g.fillStyle = '#c8412f'; g.font = '700 27px Gaegu, "Malgun Gothic", sans-serif'; g.fillText(`${priceOf(id).toLocaleString()}원`, x + CW / 2, y + 236, CW - 16);
+    });
+    this.tex.needsUpdate = true;
+  }
+}
+
+// 자료에 이름이 없는 가게에 붙이는 지어낸 이름: [이름, 세로 간판 글]
 const FOOD = [['할매손 칼국수', '칼국수'], ['콩닥 콩나물국', '해장국'], ['뜨끈뜨끈 순대국', '순대국'], ['불타는 주꾸미', '주꾸미'], ['비 오는 날 파전', '파전'], ['둥글둥글 족발', '족발'], ['겨울에도 냉면', '냉면'], ['김 모락 만두', '손만두'], ['연탄불 돼지갈비', '돼지갈비'], ['한 잔 더 호프', '호프'], ['엄마 백반', '백반'], ['춘장이네 짜장', '중화요리'], ['펄떡 횟집', '횟집'], ['닭 한 마리 반', '닭한마리'], ['구름 두부', '순두부'], ['밤톨 돈까스', '돈까스'], ['세 그릇 비빔밥', '비빔밥'], ['매콤 닭갈비', '닭갈비']];
 const SHOP = [['다나아 약국', '약국'], ['볕드는 부동산', '부동산'], ['찰랑 미용실', '미용실'], ['뽀송 세탁소', '세탁'], ['나사 하나 철물', '철물'], ['몽당연필 문구', '문구'], ['가죽 한 장', '가죽'], ['단추와 지퍼', '단추'], ['부릉 오토바이', '오토바이'], ['또박 인쇄소', '인쇄'], ['느린 커피', '커피'], ['방긋 사진관', '사진'], ['꽃 한 송이', '꽃집'], ['반짝 안경', '안경']];
 const UP = [['얍얍 태권도', '태권도'], ['딸깍 피시방', '피시방'], ['메아리 노래방', '노래방'], ['하얀이 치과', '치과'], ['쓱싹 미술학원', '미술'], ['백점 말고 학원', '학원'], ['딱딱 당구장', '당구장'], ['도레미 피아노', '피아노'], ['허리 쭉 한의원', '한의원'], ['가위바위보 기원', '기원']];
@@ -85,6 +118,15 @@ export function raise(b, K, y0) {
   const rowOf = (s, y, pw, ph, gap, p, skip = () => false, frame) => { const span = (s % 2 ? d : w) - 1.2, n = Math.max(1, Math.floor(span / gap)); for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * (span / n); if (!skip(u)) win(s, u, y, pw, ph, p, frame); } };
   const sign = (text, x, y, sw, c = signColor(text)) => { body.box(x, y - sw * 0.094 - 0.09, d / 2 + 0.16, sw + 0.18, sw * 0.1875 + 0.18, 0.32, CREAM); K.boards.put(K.board, body, text, x, y, d / 2 + 0.34, sw, c); };
   const hang = (text, x, y, c = signColor(text), sw = 0.8) => { const h = K.boards.hang(K.board, body, text, x, y, d / 2 + 0.24, sw, c); body.box(x, y - h / 2 - 0.05, d / 2 + 0.24 + sw / 2, 0.2, h + 0.1, sw + 0.1, CREAM); for (const q of [-1, 1]) body.box(x, y + q * h * 0.32, d / 2 + 0.12, 0.08, 0.08, 0.26, '#7b8499'); };
+  /** 가게 앞의 음식 그림판: u가 가운데, wide 안에 들어가는 만큼. 그 앞에 서면 차림표를 볼 수 있다. */
+  const cards = (name, u, wide, z = d / 2 + 0.17) => {
+    const list = menuFor(name).slice(0, Math.max(1, Math.min(3, Math.floor(wide / 1.04)))), n = list.length;
+    body.box(u, 0.5, z - 0.05, n * 0.98 + 0.12, 1.36, 0.1, '#6f5444', '#8a6a52', true);
+    list.forEach((id, i) => K.cards.put(K.food, body, id, u + (i - (n - 1) / 2) * 0.98, 1.18, z + 0.02, 0.94));
+    K.fronts.push({ b, name, u, list: menuFor(name) });
+  };
+  /** 멀리서도 보이는 커다란 음식 그림 */
+  const poster = (name, u, y, pw) => { const h = pw * 1.25; body.box(u, y - h / 2 - 0.08, d / 2 + 0.1, pw + 0.16, h + 0.16, 0.16, CREAM); K.cards.put(K.food, body, menuFor(name)[0], u, y, d / 2 + 0.2, pw); };
   const awning = (x, y, aw, out, c) => {
     const n = Math.max(3, Math.round(aw / 0.8)), q = aw / n, z = d / 2, l = Math.hypot(out, 0.6);
     for (let i = 0; i < n; i++) { const a = x - aw / 2 + i * q, col = i % 2 ? CREAM : c; body.quad([a, y - 0.6, z + out], [a + q, y - 0.6, z + out], [a + q, y, z], [a, y, z], [0, out / l, 0.6 / l], col); body.quad([a, y - 0.85, z + out], [a + q, y - 0.85, z + out], [a + q, y - 0.6, z + out], [a, y - 0.6, z + out], [0, 0, 1], col); body.quad([a, y - 0.02, z], [a + q, y - 0.02, z], [a + q, y - 0.62, z + out], [a, y - 0.62, z + out], [0, -out / l, -0.6 / l], '#e9dcc6'); }
@@ -161,7 +203,8 @@ export function raise(b, K, y0) {
     for (let i = 0; i < n; i++) {
       const [name] = b.shops ? b.shops[i % b.shops.length] : r() < 0.4 ? take('FOOD', FOOD) : take('SHOP', SHOP), c = signColor(name), u0 = -w / 2 + 0.4 + i * span;
       shopfront(u0 + 0.12, u0 + span - 0.12, c); sign(name, u0 + span / 2, 3.18, Math.min(span - 0.4, 4.6), c);
-      if (r() < 0.4) awning(u0 + span / 2, 2.72, span - 0.5, 1, c);
+      const eats = b.shops && b.shops[i % b.shops.length][1];
+      if (eats) cards(name, u0 + Math.min(span / 2, 1.8), Math.min(3.2, span - 0.5)); else if (r() < 0.4) awning(u0 + span / 2, 2.72, span - 0.5, 1, c);
     }
     const sx = w / 2 - 0.4 - stair / 2; body.box(sx, 0, d / 2 + 0.05, stair - 0.2, 2.6, 0.1, '#6f7488'); lit.pane(0, w, d, sx, 0.9, 0.8, 1.3, 0.12, '#ffffff');
     const banded = big && r() < 0.6;
@@ -188,8 +231,13 @@ export function raise(b, K, y0) {
     if (b.door) { door(DOOR_U); shopfront(-w / 2 + 0.25, DOOR_U - 1.5, c); if (w / 2 > DOOR_U + 1.9) body.pane(0, w, d, (w / 2 + DOOR_U + 1.4) / 2, 0.35, w / 2 - DOOR_U - 1.6, 2.2, 0.05, '#ffffff'); } else shopfront(-w / 2 + 0.25, w / 2 - 0.25, c);
     body.box(0, 2.78, d / 2 + 0.14, w, 1.08, 0.28, c); K.boards.put(K.board, body, name, 0, 3.32, d / 2 + 0.3, Math.min(w - 0.5, 5.4), c);
     if (b.door || r() < 0.55) awning(b.door ? (-w / 2 + DOOR_U - 1.5) / 2 : 0, 2.74, b.door ? w / 2 + DOOR_U - 1.7 : w - 0.6, 1.15, c);
+    { // 음식 그림판은 가게 앞 물건의 반대쪽에
+      const q = b.door ? -1 : (rng(Math.round(b.x * 13 + b.z * 7 + 700))() - 0.5) * (w - 3.4) > 0 ? -1 : 1, menu = b.shops || ['gukbap', 'gopchang', 'chicken', 'bunsik', 'dabang'].includes(b.door?.room);
+      if (menu && !b.door) cards(name, q * (w / 2 - 1.75), 3.1);
+      if (menu && b.floors > 1 && w > 6) poster(name, -q * (w / 2 - 1.35), g + 1.45, 1.55);
+    }
     if (h > 5) hang(tall, (r() < 0.5 ? -1 : 1) * (w / 2 - 0.4), 5.55, c, 0.72); else hang(tall, w / 2 - 0.35, 4.75, c, 0.55);
-    for (let i = 1; i < b.floors; i++) { const y = g + (i - 1) * f + 1; for (const s of [0, 1, 2, 3]) rowOf(s, y, 1.5, 1.15, 2.4, 0.5); if (b.ups?.[i - 1]) sign(b.ups[i - 1], 0, y - 0.45, Math.min(3.4, w * 0.5)); if (r() < 0.5) cooler(0, (r() - 0.5) * (w - 3), y - 0.85); }
+    for (let i = 1; i < b.floors; i++) { const y = g + (i - 1) * f + 1; for (const s of [0, 1, 2, 3]) rowOf(s, y, 1.5, 1.15, 2.4, 0.5); if (b.ups?.[i - 1]) sign(b.ups[i - 1], 0, y + 1.42, Math.min(3.4, w * 0.5)); if (r() < 0.5) cooler(0, (r() - 0.5) * (w - 3), y - 0.85); }
     if (b.floors === 1 && r() < 0.5) { body.gable(w + 0.6, d + 0.8, h, 1.7, '#5f7f92', '#86a8b6', b.wall); return y0 + h + 1; }
     roof(h, b.wall, b.floors > 1);
     body.box(w * 0.42, 0.6, -d / 2 - 0.2, 0.5, h + 0.6, 0.4, '#b9bcc6', '#e6e8ea'); // 환기통

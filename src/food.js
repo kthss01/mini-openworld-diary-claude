@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from './util.js';
 import { timeLabel } from './data.js';
 import { MAPS } from './maps.js';
-import { FOODS, SPOTS, SERVED, foodsIn, known, menuOf } from './food-data.js';
+import { FOODS, SPOTS, SERVED, foodsIn, known, menuOf, priceOf } from './food-data.js';
 import { buildSpot, crumbColor, foodMesh, spoonMesh } from './food-models.js';
 
 // 배고픔과 음식. 음식의 종류와 자리는 food-data.js, 모형은 food-models.js, 화면 모양은 css/food.css에 있다.
@@ -15,6 +15,9 @@ const GRUMBLE = ['꼬르륵…', '배에서 소리가 났다', '뭐 좀 먹고 �
 const HOW = { bite: { beat: 0.8, n: 3 }, sip: { beat: 1.05, n: 2 }, spoon: { beat: 0.9, n: 4 } };
 const LEFT = [1, 0.8, 0.58, 0]; // 베어 물 때마다 남는 크기
 
+/** 값을 받는 방. 집에서 차려 준 음식은 값을 받지 않는다. */
+const PAID = ['gukbap', 'gopchang', 'bunsik', 'chicken', 'dabang', 'super', 'store', 'station', 'cafe'];
+const won = (n) => `${n.toLocaleString('ko-KR')}원`;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const picture = (src) => { const im = el('img'); im.src = src; im.alt = ''; return im; };
@@ -43,7 +46,8 @@ export class Food {
     this.outside = []; this.inside = [];
     this.place = { terrain, colliders, blocks };
     this.addSpots(SPOTS[map] ?? []);
-    rooms.eat = (id) => this.serve(id);
+    rooms.eat = (id) => { if (this.#buy(PAID.includes(rooms.door?.room) ? priceOf(id) : 0, id)) this.serve(id); };
+    this.shop = null; // 용돈 (shop.js)
     this.crumbs = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial()); m.visible = false; m.userData = { life: 0, v: new THREE.Vector3() }; above.add(m); return m; });
     this.steam = Array.from({ length: 6 }, (_, i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, depthWrite: false })); m.userData.k = i / 6; return m; });
     this.#buildHud(); this.#buildMenu(); this.#buildBook();
@@ -88,13 +92,18 @@ export class Food {
     return null;
   }
   #ripe(s) { return !s.grow || s.fruit.some((m) => m.visible); }
+  /** 값을 치른다. 0이면 그냥 받는다. */
+  #buy(cost, id) { return !cost || !this.shop || this.shop.pay(cost, FOODS[id].name); }
+  /** 자리마다 받는 값. 숲에서 난 것, 나무에서 딴 것, 나눔 바구니는 그냥 받는다. */
+  #cost(s, id) { return this.map === 'forest' || s.grow || s.look?.free || s.food === 'gam' ? 0 : priceOf(id); }
   /** 이 자리에서 할 일 { label, run }. 다 따서 없으면 null */
   #offer(s) {
     if (this.meal || !this.#ripe(s)) return null; // 먹는 중이면 다 먹은 다음에 또 고른다
     const list = menuOf(s), f = FOODS[list[0]];
-    if (list.length > 1) return { label: s.label ?? '먹을 것 고르기', run: () => this.openMenu(s.name ?? this.rooms.name ?? '무엇을 먹을까요?', list) };
-    if (f.sit || this.bag.length >= BAG) return { label: f.sit && s.label ? s.label : `${f.name} 먹기`, run: () => { this.#pluck(s); this.serve(list[0]); } };
-    return { label: s.label ?? `${f.name} ${s.verb ?? '챙기기'}`, run: () => { this.#pluck(s); this.take(list[0]); } };
+    if (list.length > 1) return { label: s.label ?? '먹을 것 고르기', run: () => this.openMenu(s.name ?? this.rooms.name ?? '무엇을 먹을까요?', list, (id) => this.#cost(s, id)) };
+    const cost = this.#cost(s, list[0]), tail = cost ? ` (${won(cost)})` : '';
+    if (f.sit || this.bag.length >= BAG) return { label: (f.sit && s.label ? s.label : `${f.name} 먹기`) + tail, run: () => { if (!this.#buy(cost, list[0])) return; this.#pluck(s); this.serve(list[0]); } };
+    return { label: (s.label ?? `${f.name} ${s.verb ?? '챙기기'}`) + tail, run: () => { if (!this.#buy(cost, list[0])) return; this.#pluck(s); this.take(list[0]); } };
   }
   #pluck(s) {
     const m = s.grow && s.fruit.find((o) => o.visible);
@@ -235,6 +244,7 @@ export class Food {
   /** 음식을 든 손, 입, 부스러기 */
   #animate(dt) {
     for (const c of this.crumbs) { const u = c.userData; if (u.life <= 0) { c.visible = false; continue; } u.life -= dt * 1.9; u.v.y -= 7 * dt; c.position.addScaledVector(u.v, dt); }
+    this.hero.eating = !!this.meal || this.belly > 0;
     const h = this.hero, arm = (i, x, z, w) => { const a = h.arms[i], k = i ? 1 : -1; a.rotation.x = lerp(a.rotation.x, x, w); a.rotation.z = lerp(a.rotation.z, k * z, w); };
     if (this.belly > 0) { // 배를 감싸 쥔다
       this.belly -= dt;
@@ -291,7 +301,11 @@ export class Food {
       c.beginPath(); c.ellipse(X(x) + 4, Y(z) - (big ? 7 : 9), 4, 2.2, -0.6, 0, 7); c.fillStyle = '#6fa556'; c.fill();
       c.globalAlpha = 1;
     };
-    for (const s of this.outside) dot(s.x, s.z, this.#ripe(s));
+    for (const s of this.outside) {
+      if (!s.quiet) { dot(s.x, s.z, this.#ripe(s)); continue; }
+      if (!big && Math.hypot(s.x - p.x, s.z - p.z) > 90) continue;
+      c.beginPath(); c.arc(X(s.x), Y(s.z), big ? 2.6 : 4, 0, 7); c.fillStyle = '#f2993f'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fffaf0'; c.stroke();
+    }
     const served = (SERVED[this.map] ?? []).map((q) => q[1]);
     for (const d of this.rooms.doors) if (served.includes(d.room) || this.inside.some((s) => s.room === d.id || s.room === d.room)) dot(d.x, d.z);
   }
@@ -326,15 +340,15 @@ export class Food {
 
   // ── 고르는 창 ───────────────────────────
   #buildMenu() { this.menu = this.#dialog('food-menu', 'food-menu-title'); }
-  openMenu(title, list) {
+  openMenu(title, list, cost = () => 0) {
     const head = el('header'), h = el('h2', '', title), grid = el('div', 'food-cards'), full = this.bag.length >= BAG;
     h.id = 'food-menu-title';
     head.append(h, button('food-close', '닫기', () => this.menu.close()));
     for (const id of list) {
-      const f = FOODS[id], card = el('section', 'food-card'), go = el('div', 'food-go'), keep = button('', full ? '가방이 꽉 찼어요' : '챙기기', () => { this.menu.close(); this.take(id); });
-      go.append(button('main', '먹기', () => { this.menu.close(); this.serve(id); }));
+      const f = FOODS[id], price = cost(id), card = el('section', 'food-card'), go = el('div', 'food-go'), keep = button('', full ? '가방이 꽉 찼어요' : '챙기기', () => { if (!this.#buy(price, id)) return; this.menu.close(); this.take(id); });
+      go.append(button('main', '먹기', () => { if (!this.#buy(price, id)) return; this.menu.close(); this.serve(id); }));
       if (!f.sit) { keep.disabled = full; go.append(keep); }
-      card.append(picture(this.pictures[id]), el('h3', '', f.name), el('p', '', this.eaten[id] ? `${this.eaten[id].n}번 먹어 봤어요` : '아직 안 먹어 봤어요'), go);
+      card.append(picture(this.pictures[id]), el('h3', '', f.name), ...(price ? [el('p', 'price', won(price))] : []), el('p', '', this.eaten[id] ? `${this.eaten[id].n}번 먹어 봤어요` : '아직 안 먹어 봤어요'), go);
       grid.append(card);
     }
     const sheet = el('div', 'sheet');

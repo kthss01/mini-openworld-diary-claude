@@ -44,7 +44,9 @@ export function readState(d) {
 }
 export function readHello(d) {
   if (!d || typeof d !== 'object' || d.v !== VERSION || typeof d.look !== 'string' || !Object.hasOwn(LOOKS, d.look)) return null;
-  return { look: d.look, crown: d.crown === true, ready: d.ready === true, n: Number.isInteger(d.n) && d.n > 0 && d.n < 2 ** 31 ? d.n : 2 ** 31 };
+  const count = (v) => (Number.isInteger(v) && v > 0 && v < 2 ** 31 ? v : 0);
+  // on: 얻어 탄 차 주인의 번호, wear: 입은 것. 옛 화면은 보내지 않으므로 없어도 된다.
+  return { on: count(d.on), wear: typeof d.wear === 'string' ? d.wear.slice(0, 40) : '', look: d.look, crown: d.crown === true, ready: d.ready === true, n: Number.isInteger(d.n) && d.n > 0 && d.n < 2 ** 31 ? d.n : 2 ** 31 };
 }
 /** 섬에 지은 것 전체: { rev, list } */
 export function readWorld(d) {

@@ -65,7 +65,7 @@ for (const e of els) {
 homes.sort((a, b) => b.area - a.area);
 
 // ── 가게: 이름난 상표는 업종으로만 적고, 놀이에 맞지 않는 곳은 뺀다 ──
-const PLAIN = [[/GS25|LG25|^CU$|세븐일레븐|이마트24/, '편의점'], [/스타벅스|이디야|Ediya|투썸/, '커피'], [/파리바게뜨/, '빵집'], [/은행|금고/, '은행'], [/Olive|Innisfree/, '화장품'], [/맥도날드/, '햄버거'], [/다이소/, '생활용품'], [/Tworld/, '휴대폰'], [/Baskin/, '아이스크림'], [/홈플러스|E-Mart/, '마트'], [/Isaac/, '토스트'], [/피자마루/, '피자'], [/Hyundai/, '자동차'], [/블루클럽/, '이발소'], [/Alpha/, '문구'], [/우체국|우편/, '우체국'], [/치안|경찰|파출소/, '치안센터'], [/주유소/, '주유소'], [/치킨/, '치킨']];
+const PLAIN = [[/GS25|LG25|^CU$|세븐일레븐|이마트24/, '편의점'], [/스타벅스|이디야|Ediya|투썸/, '커피'], [/파리바게뜨/, '빵집'], [/은행|금고/, '은행'], [/Olive|Innisfree/, '화장품'], [/맥도날드|버거킹|롯데리아|맘스터치/, '햄버거'], [/메가커피|컴포즈|빽다방|프롬하츠/, '커피'], [/푸라닭|교촌|BBQ|BHC/, '치킨'], [/명륜진사/, '숯불갈비'], [/한신/, '포차'], [/한솥/, '도시락'], [/미친피자/, '피자'], [/다이소/, '생활용품'], [/Tworld/, '휴대폰'], [/Baskin/, '아이스크림'], [/홈플러스|E-Mart/, '마트'], [/Isaac/, '토스트'], [/피자마루/, '피자'], [/Hyundai/, '자동차'], [/블루클럽/, '이발소'], [/Alpha/, '문구'], [/우체국|우편/, '우체국'], [/치안|경찰|파출소/, '치안센터'], [/주유소/, '주유소'], [/치킨/, '치킨']];
 const SKIP = /motel|hotel|hostel|guest|bar|pub|bookmaker|worship|parking|toilet|bench|recycl|atm|bicycle_par|vending|shelter|studio|drinking|hospital|townhall|bus_station|taxi|charging|post_box|telephone|waste|smoking|social|platform|car_rental|cinema|motorcycle_par|loading/;
 const shops = [];
 for (const e of els) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toon, damp, clamp, smoothstep } from './util.js';
 import { EMOTES } from './emotes.js';
 import { LOOKS, DEFAULT_LOOK, part, pivot, sph } from './looks.js';
+import { putOn, readWear } from './wear.js';
 
 /** 주인공. 생김새는 looks.js에서 가져오고, 움직임은 모두가 함께 쓴다. */
 export class Hero {
@@ -12,6 +13,7 @@ export class Hero {
     this.crowned = false;
     this.em = null; // 지금 하는 감정 표현 { id, t, time }
     this.held = null; // 손에 든 블록
+    this.outfit = ''; this.worn = []; this.carry = null; this.eating = false; // 입은 것 (wear.js)
     this.wear(look);
   }
 
@@ -43,6 +45,17 @@ export class Hero {
     for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; part(this.crown, sph, ['#fbd0d6', '#fbdc74', '#ffffff'][i % 3], [Math.cos(a) * 0.3, 0.03, Math.sin(a) * 0.3], [0.065, 0.05, 0.065]); }
     this.crown.visible = this.crowned;
     if (this.held) rig.add(this.held);
+    this.worn = [];
+    putOn(this, this.outfit);
+  }
+  /** 옷과 물건을 걸친다. code는 wear.js의 여섯 글자. 캐릭터를 바꿔도 그대로 입고 있다. */
+  dress(code) {
+    code = readWear(code);
+    if (code === this.outfit) return;
+    this.outfit = code;
+    for (const o of this.worn) { o.removeFromParent(); if (o.isMesh && o.geometry !== sph) o.geometry.dispose(); }
+    this.worn = [];
+    putOn(this, code);
   }
   /** 블록을 가슴 앞에 든다. null이면 내려놓는다. */
   hold(mesh) {
@@ -55,7 +68,7 @@ export class Hero {
     this.root.traverse((o) => { if (o.isMesh && o.geometry !== sph) o.geometry.dispose(); });
     this.root.clear();
   }
-  setCrown(on) { this.crowned = this.crown.visible = on; }
+  setCrown(on) { this.crowned = on; this.crown.visible = on && !Number.parseInt(this.outfit[0] ?? '0', 36); }
 
   land(speed) { this.squashV -= clamp(speed * 0.35, 0, 4.5); }
 
@@ -113,6 +126,8 @@ export class Hero {
       l.position.y = 0.3 + Math.max(0, -Math.cos(this.phase) * k) * 0.07 * amp * ground;
       l.position.z = this.sit * 0.17;
     });
+    const carry = this.carry && !this.held && !this.eating && !s.swim && this.glide < 0.1 && this.write < 0.1 && act !== 'five' && act !== 'clap' && act !== 'wave' && act !== 'heart' && act !== 'dance' && act !== 'wow';
+    if (this.carry) this.carry.visible = !!carry;
     this.arms.forEach((a, i) => {
       const k = i ? 1 : -1;
       let x = -sw * k * 0.8 * amp, z = k * (0.12 + run * 0.25);
@@ -122,6 +137,7 @@ export class Hero {
       x = x * (1 - this.write) - 1.15 * this.write; z = z * (1 - this.write) - k * 0.42 * this.write;
       if (this.sit > 0.5 && !s.write) { x = -0.5; z = -k * 0.12; }
       if (this.held && !this.write) { x = -1.25; z = k * 0.12; }
+      if (carry && i) { x = -1.25 + Math.sin(t * 1.6) * 0.03; z = 0.12; }
       if (act === 'wave' && i) { x = -0.3; z = 2.5 + Math.sin(et * 13) * 0.35; }
       if (act === 'heart') { x = -1.9; z = -k * 0.5; }
       if (act === 'laugh') { x = -0.7; z = -k * 0.25; }

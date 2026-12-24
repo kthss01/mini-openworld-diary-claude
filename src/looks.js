@@ -80,7 +80,7 @@ function limbs(rig, { arm, paw, leg, foot, fat = 1, x = 0.36 }) {
 }
 function backpack(body, main, flap, roll, { y = 0.1, s = 1 } = {}) {
   const bag = pivot(body, [0, y, -0.4]);
-  bag.scale.setScalar(s);
+  bag.scale.setScalar(s); bag.name = 'bag';
   part(bag, sph, main, [0, 0, 0], [0.27, 0.27, 0.16]);
   part(bag, sph, flap, [0, -0.07, -0.11], [0.17, 0.13, 0.08]);
   part(bag, cap(0.085, 0.36), roll, [0, 0.27, 0], 1, [0, 0, Math.PI / 2]);

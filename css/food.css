@@ -59,3 +59,7 @@ button.slot:hover { transform: translateY(-2px); }
 }
 @media (pointer: coarse) { #food-bag kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { #food-hud.low svg { animation: none; } }
+
+.food-card .price { font-size: 20px; font-weight: 700; color: #a8412f; }
+#help .credit { margin: 10px 0; font-size: 16px; line-height: 1.35; color: #6b6173; }
+#help .credit a { color: #35588f; }

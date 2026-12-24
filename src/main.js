@@ -25,6 +25,7 @@ import { Games } from './games/index.js';
 import { loadWorld } from './worlds.js';
 import { Food } from './food.js';
 import { takeFoodPictures } from './food-models.js';
+import { Shop } from './shop.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 4.6, RUN = 8.8, SWIM = 3.4, GRAVITY = 23, JUMP = 9.2;
@@ -99,7 +100,7 @@ async function boot() {
     playing: false, paused: false, hour: save.hour ?? 9, day: save.day ?? 1,
     pos: new THREE.Vector3(...(save[POS] ?? START)), vel: new THREE.Vector3(), yaw: 0.2, speed: 0,
     grounded: true, swim: false, glide: false, sit: false, observing: 0, subject: null, coyote: 0,
-    yawV: 0, viewYaw: 0.2, view: new THREE.Vector3(), lift: 0, top: 4.6, buffer: 0, held: 0, friend: null, ride: 0,
+    yawV: 0, viewYaw: 0.2, view: new THREE.Vector3(), lift: 0, top: 4.6, buffer: 0, held: 0, friend: null, ride: 0, on: 0,
   };
   const cam = { yaw: 0.35, pitch: 0.24, dist: 7.5, want: 7.5, idle: 9, at: new THREE.Vector3(), atV: new THREE.Vector3(), toYaw: 0.35, toPitch: 0.24, room: 1, fov: 50, wide: 0 };
   state.view.copy(state.pos);
@@ -108,7 +109,7 @@ async function boot() {
   const journal = new Journal(save.entries ?? {}, {
     onToggle: (open) => { state.paused = open; input.reset(); if (open) sound.page(); },
   });
-  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: games.inside ? games.savePos() : rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries, food: food.data });
+  const persist = () => writeSave({ hour: state.hour, day: state.day, [POS]: games.inside ? games.savePos() : rooms.savePos(), muted: sound.muted, look: hero.id, entries: journal.entries, food: food.data, shop: shop.data });
   const complete = () => journal.count === SUBJECTS.length;
   hero.setCrown(journal.crowned);
   // 자동차는 쌓아 둔 블록에도 막힌다
@@ -178,8 +179,8 @@ async function boot() {
       mctx.font = '700 17px Gaegu, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
       mctx.fillText(done ? '✓' : t.when === 'night' ? '☾' : '?', x, y + 1);
     }
-    for (const h of games.houses) { // 게임 방
-      const x = X(h.x), y = Y(h.z), w = bigMap ? 13 : 17;
+    for (const h of [...games.gates.map((g) => ({ ...g.door, small: 0.72 })), ...games.houses]) { // 게임 방과 게임하러 가는 곳
+      const x = X(h.x), y = Y(h.z), w = (bigMap ? 13 : 17) * (h.small ?? 1);
       mctx.beginPath(); mctx.roundRect(x - w, y - w * 0.62, w * 2, w * 1.24, w * 0.6);
       mctx.fillStyle = '#7cc2ac'; mctx.fill(); mctx.lineWidth = 3; mctx.strokeStyle = '#4a4152'; mctx.stroke();
       mctx.fillStyle = '#4a4152'; mctx.fillRect(x - w * 0.75, y - w * 0.09, w * 0.56, w * 0.18); mctx.fillRect(x - w * 0.56, y - w * 0.28, w * 0.18, w * 0.56);
@@ -237,6 +238,16 @@ async function boot() {
     busy: () => !!state.ride || builder.on || state.observing > 0 || state.swim || state.glide,
   });
 
+  // ── 용돈, 가게, 옷장 ───────────────────────────
+  const shop = new Shop({
+    scene, renderer, terrain, colliders, hero, state, input, sound, toast, save: save.shop, persist: () => state.playing && persist(),
+    restore: () => { renderer.setPixelRatio(ratio); resize(); }, onWear: () => party?.sayHello(), busy: () => !!state.ride || builder.on || state.observing > 0 || state.swim || state.glide,
+  });
+  food.shop = shop; rooms.shop = (kind) => shop.open(kind);
+
+  props.showFoods?.(foodPictures);
+  if (props.menus) food.addSpots(props.menus);
+
   // ── 관찰하기 ───────────────────────────
   const nearestTarget = () => {
     let best = null, bd = 1e9;
@@ -291,6 +302,7 @@ async function boot() {
     journal.add(t.id, { photo, when: `${state.day}일째, ${timeLabel(state.hour)}` });
     setCount();
     sound.found();
+    if (first) shop.earn(3000);
     if (first && complete()) {
       hero.setCrown(true);
       party?.sayHello();
@@ -352,6 +364,8 @@ async function boot() {
   // ── 블록 짓기 ───────────────────────────
   // ready: 지금 보이는 섬이 맞는지(친구 섬은 받아 온 뒤), own: 내 섬이라서 저장하는지, rank: 같은 자리에 동시에 놓았을 때의 순서
   const sync = { ready: true, own: true, rank: 1 + crypto.getRandomValues(new Uint32Array(1))[0] % (2 ** 31 - 2), pending: [], timer: 0 };
+  walkers.me = () => sync.rank; walkers.myRide = () => state.on;
+  if (cars) cars.onGuest = () => party?.sayHello();
   let saveTimer = 0;
   const saveNow = () => { clearTimeout(saveTimer); saveTimer = 0; if (sync.own && sync.ready) saveBlocks(MAP, blocks); };
   const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 600); };
@@ -479,9 +493,9 @@ async function boot() {
     const live = () => joining === mine || party?.owner === mine;
     try {
       const joined = await net.join(code, {
-        getHello: () => ({ v: net.VERSION, look: hero.id, crown: journal.crowned, ready: sync.ready, n: sync.rank }),
+        getHello: () => ({ v: net.VERSION, look: hero.id, crown: journal.crowned, ready: sync.ready, n: sync.rank, ...(state.on && { on: state.on }), ...(hero.outfit && { wear: hero.outfit }) }),
         getWorld: () => (sync.ready ? { rev: blocks.rev, list: blocks.pack() } : null),
-        getState: () => ({ x: state.view.x, y: state.view.y, z: state.view.z, yaw: state.viewYaw, speed: state.paused ? 0 : state.speed, vy: state.vel.y, grounded: state.grounded, swim: state.swim, glide: state.glide, sit: state.sit, write: state.observing > 0, held: state.held, ride: state.ride }),
+        getState: () => ({ x: state.view.x, y: state.view.y, z: state.view.z, yaw: state.viewYaw, speed: state.paused || state.on ? 0 : state.speed, vy: state.vel.y, grounded: state.grounded, swim: state.swim, glide: state.glide, sit: state.sit || !!state.on, write: state.observing > 0, held: state.held, ride: state.on ? 0 : state.ride }),
         on: {
           about({ name, hidden, n }) {
             if (!live()) return;
@@ -495,7 +509,8 @@ async function boot() {
           },
           hello(id, h) {
             if (!live()) return;
-            const isNew = walkers.hello(id, h);
+            const was = walkers.list.get(id)?.on ?? 0, isNew = walkers.hello(id, h);
+            if (h.on === sync.rank && was !== h.on && cars?.now) { sound.jump(); toast(`${walkers.list.get(id).name} 탑승!`, '이제 함께 달려요.'); }
             clearTimeout(waitTimer);
             drawParty();
             // 방을 만든 사람이 없으면, 순서가 앞선 사람의 화면을 기준으로 새로 시작한다
@@ -595,8 +610,9 @@ async function boot() {
   // ── 게임 방 ───────────────────────────
   const games = new Games({
     scene, camera, hero, state, cam, input, sound, sky, walkers, above, coarse, toast, portraits, calm: matchMedia('(prefers-reduced-motion: reduce)'),
-    party: () => party, rank: () => sync.rank, where: world?.gamesWhere ?? '언덕 위의 집 남쪽에', openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); },
+    party: () => party, rank: () => sync.rank, where: world?.gamesWhere ?? '언덕 위의 집 남쪽에', openFriends: () => $('btn-friends').click(), onEnter: () => { builder.toggle(false); openTray(false); if (bigMap) toggleMap(); }, onPrize: (n) => shop.earn(n),
   });
+  for (const g of props.gates ?? []) { games.addGate(g); props.doors.push({ id: `games-${g.game}`, name: '게임', x: g.x, z: g.z, yaw: g.yaw + Math.PI, room: 'games' }); }
   {
     const { door } = games.addHouse({ ...(world?.GAMES_AT ?? { x: 0, z: 25, yaw: -2.2 }), ground: (x, z) => terrain.heightAt(x, z), colliders });
     props.doors.push({ id: 'games', name: '게임 방', x: door.x, z: door.z, yaw: door.yaw + Math.PI, room: 'games' }); // 문 앞에 블록을 놓지 못하게
@@ -638,7 +654,7 @@ async function boot() {
   setMute();
   setCount();
   $('btn-help').addEventListener('click', () => { const h = $('help'); h.hidden = !h.hidden; $('btn-help').setAttribute('aria-expanded', !h.hidden); });
-  $('btn-reset').addEventListener('click', () => { if (confirm('수첩 기록과 음식, 위치를 모두 지우고 처음부터 시작할까요? 지은 건물은 그대로 남아요.')) { state.playing = false; clearSave(); location.reload(); } });
+  $('btn-reset').addEventListener('click', () => { if (confirm('수첩 기록과 음식, 용돈과 옷, 위치를 모두 지우고 처음부터 시작할까요? 지은 건물은 그대로 남아요.')) { state.playing = false; clearSave(); location.reload(); } });
   drawInvite();
   $('start').addEventListener('click', () => {
     document.body.classList.add('playing');
@@ -939,6 +955,7 @@ async function boot() {
       if (stepped) { sound.footstep(false); if (state.speed > 6.5) puff(1, 0.4); }
       above.position.copy(state.view);
       food.update(dt, time);
+      shop.update(dt, time);
       critters.update(dt, time, state.pos, sky.night);
       props.update(dt, time, sky.night);
       for (const m of dust) {
@@ -950,11 +967,13 @@ async function boot() {
         m.material.opacity = Math.max(0, u.life) * 0.65;
       }
     }
+    walkers.update(dt, camera, calm.matches, state.pos.y);
     cars?.update(dt, sky.night);
+    walkers.seatGuests();
     follow(dt, time);
     blocks.update();
+    if (state.on) above.position.copy(state.view);
     bubble.update(dt, 2.3, camera.position.distanceTo(state.view), calm.matches);
-    walkers.update(dt, camera, calm.matches, state.pos.y);
     nature.update(time, state.pos);
     sky.update(state.hour, dt, time, state.view, camera.position);
     rooms.light(time);
@@ -1016,7 +1035,7 @@ async function boot() {
   document.body.classList.add('ready');
 
   // 주소 뒤에 ?debug를 붙이면 콘솔에서 nubi.state 등을 만질 수 있다.
-  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, games, food, get party() { return party; } };
+  if (new URLSearchParams(location.search).has('debug')) window.nubi = { hero, pickLook, front, pickFront, state, cam, step, renderer, terrain, journal, targets, critters, input, observe, scene, props, sky, cars, colliders, camera, walkers, rooms, joinParty, leaveParty, blocks, builder, emote, chat, sync, bubble, act, bus, shop, games, food, get party() { return party; } };
 }
 
 boot().catch((e) => {

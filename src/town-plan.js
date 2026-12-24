@@ -159,7 +159,8 @@ const built = (x, z) => { const q = zoneAt(x, z, 0); return q ? !q.green : roadE
 
 const LAND = {
   height(x, z) {
-    const wild = Math.max(2.6, 4.6 + fbm(x * 0.012, z * 0.012, 3, 3) * 7), flat = 1 - smoothstep(20, 44, roadEdge(x, z));
+    const wild = Math.max(2.6, 4.6 + fbm(x * 0.012, z * 0.012, 3, 3) * 7), K = ZONES.park, off = Math.hypot(Math.max(0, Math.abs(x - K.x) - K.w / 2), Math.max(0, Math.abs(z - K.z) - K.d / 2)); // 공원은 축구장과 모래밭이 묻히지 않게 평평하다
+    const flat = Math.max(1 - smoothstep(20, 44, roadEdge(x, z)), 1 - smoothstep(1, 9, off));
     let h = lerp(wild, G, flat) + hillAt(x, z);
     for (const [px, pz, r, top] of PADS) h = lerp(h, top, 1 - smoothstep(r, r + 7, Math.hypot(x - px, z - pz)));
     const R = Math.hypot(x, z);
@@ -327,12 +328,12 @@ function clearOf(r, end) {
   }
 
   // 스쿠터와 자전거 대여소: 역 출구 둘레와 공원, 시장, 하천 옆의 보도. 자동차는 주차장에 선다.
-  for (const [id, side, s, kinds] of [['wangsan', 1, 60, [6, 6, 7, 4]], ['cheonho', 1, 76, [6, 6, 7, 4, 4]], ['cheonho', -1, 150, [6, 7, 4]], ['jongno', -1, 92, [6, 6, 4]], ['bomun', 1, 78, [6, 7, 4]], ['nangye', -1, 88, [6, 6, 7, 4]], ['cheong2', -1, 96, [6, 6, 7]], ['cheong1', 1, 60, [6, 6, 4]]]) {
+  for (const [id, side, s, kinds] of [['wangsan', 1, 65, [6, 6, 7, 4]], ['cheonho', 1, 81, [6, 6, 7, 4, 4]], ['cheonho', -1, 145, [6, 7, 4]], ['jongno', -1, 88, [6, 6, 4]], ['bomun', 1, 78, [6, 7, 4]], ['nangye', -1, 88, [6, 6, 7, 4]], ['cheong2', -1, 96, [6, 6, 7]], ['cheong1', 1, 60, [6, 6, 4]]]) {
     const q = road(id);
-    kinds.forEach((kind, i) => { const p = along(q, s + (i - kinds.length / 2) * 2.1, side * (q.hw + q.walk - 1.5)); PLAN.rides.push([kind, p.x, p.z, Math.atan2(-p.tz * side, p.tx * side)]); PLAN.keep.push([p.x, p.z, 1.6]); });
+    kinds.forEach((kind, i) => { const p = along(q, s + (i - kinds.length / 2) * 2.1, side * (q.hw + q.walk - 1.5)); PLAN.rides.push([kind, p.x, p.z, Math.atan2(p.tz * side, -p.tx * side)]); PLAN.keep.push([p.x, p.z, 1.6]); });
   }
-  [[0, -7, 0], [8, -3.5, 0], [2, 0, 0], [1, 3.5, 0], [5, 7.4, 0]].forEach(([k, u]) => PLAN.rides.push([k, ZONES.lotA.x + u, ZONES.lotA.z + 2, 0]));
-  [[8, -5], [3, -1.4], [0, 2.2], [4, 5.4], [6, 7]].forEach(([k, u]) => PLAN.rides.push([k, ZONES.lotB.x + u, ZONES.lotB.z + 1, 0]));
+  [[0, -7, 0], [3, -3.5, 0], [2, 0, 0], [1, 3.5, 0], [5, 7.4, 0]].forEach(([k, u]) => PLAN.rides.push([k, ZONES.lotA.x + u, ZONES.lotA.z + 2, 0]));
+  [[2, -5], [3, -1.4], [0, 2.2], [4, 5.4], [6, 7]].forEach(([k, u]) => PLAN.rides.push([k, ZONES.lotB.x + u, ZONES.lotB.z + 1, 0]));
 
   const M = ZONES.market;
   PLAN.keep.push([M.x, M.z + M.d / 2 + 4, 4]);
@@ -451,7 +452,7 @@ function clearOf(r, end) {
   for (const [u, v] of [[14, 20], [-15, 8], [14, 27], [-2, 3], [10, 34]]) T('bush', P.x + u, P.z + v, 1);
   for (const b of PLAN.buildings.filter((o) => o.kind === 'apt')) for (let i = 0; i < 3; i++) { const x = b.x + (r() - 0.5) * 34, z = b.z + (r() - 0.5) * 34; if (Math.hypot(x, z) < RIM - 14 && roadEdge(x, z) > 1.5 && riverGap(x, z) > DECK && PLAN.buildings.every((o) => !overlaps({ x, z, yaw: 0, w: 4, d: 4 }, o, 0.2))) T(pick(['maple', 'zelkova', 'ginkgo', 'bush']), x, z, 0.9); }
   T('persimmon', ZONES.hanok.x - 7, ZONES.hanok.z - 5.5, 1.05);
-  PLAN.benches.push([P.x - 6, P.z + 1.5, 0], [P.x + 3, P.z + 2, 0], [P.x + 13.5, P.z + 8, -Math.PI / 2], [P.x + 3, P.z + 33, Math.PI], [HILL.x + 6, HILL.z + 4.5, -2.4], [HILL.x - 6, HILL.z + 7, 2.6]);
+  PLAN.benches.push([P.x - 14.5, P.z + 1.5, 0], [P.x + 3, P.z + 2, 0], [P.x + 13.5, P.z + 8, -Math.PI / 2], [P.x + 3, P.z + 33, Math.PI], [HILL.x + 6, HILL.z + 4.5, -2.4], [HILL.x - 6, HILL.z + 7, 2.6]);
   PLAN.bare.push([PARK.pitch[0], PARK.pitch[1] - 5, 10], [PARK.pitch[0], PARK.pitch[1] + 6, 10], [PARK.hall[0], PARK.hall[1], 10], [...PARK.slide, 7.5], [...PARK.pavilion, 6], [HILL.x, HILL.z, 7], [ZONES.hanok.x, ZONES.hanok.z, 14], [ZONES.yard.x, ZONES.yard.z, 17]);
 }
 /** 신호등: 큰길이 셋 이상 만나는 곳에서 한 길씩 차례로 초록불이 된다. */

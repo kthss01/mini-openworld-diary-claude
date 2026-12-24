@@ -40,7 +40,7 @@ export class Games {
     this.ui = new GamesUI(this.coarse);
     this.root = new THREE.Group();
     this.scene.add(this.root);
-    this.houses = []; this.door = null; this.action = null;
+    this.houses = []; this.gates = []; this.door = null; this.action = null;
     this.lobby = null; this.play = null; this.next = null; this.trip = null; this.hidden = [];
     this.body = newBody(); this.view = { yaw: 0, pitch: 0.2, dist: 5.6 };
     this.room = null; // 친구를 모으는 중인 게임 { sid, game, level, mode, hostN, roster: [사람 번호, 편][] }
@@ -64,6 +64,8 @@ export class Games {
     this.houses.push(h);
     return h;
   }
+  /** 한 가지 게임으로 바로 이어지는 바깥의 자리(축구장, 시장 입구). 끝나면 로비로 가고, 나오면 이 앞에 선다. */
+  addGate({ game, x, y, z, yaw = 0, r = 2.4 }) { if (IDS.includes(game)) this.gates.push({ game, r, door: { x, y, z, yaw } }); }
   clearHouses() { for (const h of this.houses.splice(0)) h.group.removeFromParent(); }
 
   get inside() { return this.state.room === 'games' || !!this.play; }
@@ -71,9 +73,10 @@ export class Games {
   savePos() { const d = this.inside && this.door; return d ? [d.x, d.y, d.z] : this.state.pos.toArray(); }
 
   #blink(fn) { if (!this.trip) this.trip = { t: 0, fn }; }
-  enter(door) {
+  /** game: 들어가자마자 시작 창을 열 게임 */
+  enter(door, game = null) {
     this.sound.puff(520, 0.22, 0.14); this.sound.tone(392, { dur: 0.3, vol: 0.07, type: 'triangle', to: 587 });
-    this.#blink(() => this.#toLobby(door));
+    this.#blink(() => { this.#toLobby(door); if (game) setTimeout(() => { if (this.state.room === 'games' && !this.play && !this.room && !this.ui.busy) this.setup(game); }, 420); });
   }
   #toLobby(door = this.door ?? this.houses[0]?.door) {
     this.door = door;
@@ -145,6 +148,8 @@ export class Games {
       for (const h of this.houses) h.update(time);
       const p = this.state.pos, h = !this.trip && this.state.grounded && this.houses.find((o) => Math.hypot(o.door.x - p.x, o.door.z - p.z) < 1.6 && Math.abs(o.door.y - p.y) < 1.5);
       this.action = h ? { label: '게임 방 들어가기', run: () => this.enter(h.door) } : null;
+      const g = !h && !this.trip && this.state.grounded && !this.state.ride && this.gates.find((o) => Math.hypot(o.door.x - p.x, o.door.z - p.z) < o.r && Math.abs(o.door.y - p.y) < 1.5);
+      if (g) this.action = { label: `${nameOf(g.game)} 하러 가기`, run: () => this.enter(g.door, g.game) };
       return false;
     }
     if (this.play) this.#play(dt, paused); else this.#stroll(dt, paused);
@@ -281,8 +286,11 @@ export class Games {
   #result(P) {
     const lead = (P.shown = this.#leader(P)), mine = P.ranking.find((r) => r.id === this.me), all = P.ranking.every((r) => r.place === 1) && P.ranking.length > 1;
     if (document.pointerLockElement) document.exitPointerLock();
+    const prize = mine && !P.paid ? [5000, 3000, 2000][mine.place - 1] ?? 1000 : 0;
+    if (prize) { P.paid = prize; this.onPrize?.(prize); }
     this.ui.open(all ? '모두 1등!' : mine ? (mine.place === 1 ? '1등이에요!' : `${mine.place}등이에요`) : '놀이가 끝났어요', [
       this.ui.ranks(P.ranking, this.me, this.portraits),
+      P.paid ? el('p', { text: `상금 ${P.paid.toLocaleString('ko-KR')}원을 받았어요.` }) : null,
       lead === this.me ? null : el('p', { text: `${this.#name(Number(lead))}의 화면에서 「다시 하기」를 누르면 이어서 해요.` }),
       this.ui.go(lead === this.me ? ['다시 하기', () => this.#again(P), true] : null, ['로비로', () => this.quit()]),
     ], { closeText: null, closed: () => this.quit() });

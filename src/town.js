@@ -3,7 +3,7 @@ import { paint, merge, toon, paintMat, rng, clamp, fbm, noise2 } from './util.js
 import { Scatter } from './nature.js';
 import { Kit } from './city-build.js';
 import { G, TOP, PATH_Y, RIM, DECK, NODES, ROADS, RIVERS, ZONES, PARK, HILL, PLAN, SIGNALS, AWNING, along, asphalt, riverLevel, roadEdge, isWild, lotFree, signal } from './town-plan.js';
-import { Boards, raise, hanok, giwa, treeGeo, TREE_KINDS, DOOR_U } from './town-build.js';
+import { Boards, FoodCards, raise, hanok, giwa, treeGeo, TREE_KINDS, DOOR_U } from './town-build.js';
 
 // 신설동 골목의 바닥, 하천, 건물, 소품을 짓는다. 배치는 town-plan.js, 건물 모양은 town-build.js.
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -30,14 +30,17 @@ export class TownProps {
     this.platforms = []; this.doors = []; this.steam = [];
     this.glow = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     this.dark = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-    this.boards = new Boards();
+    this.boards = new Boards(); this.cards = new FoodCards(); this.fronts = [];
+    this.gates = []; // 게임하러 가는 문 { game, x, y, z, yaw } (games/index.js의 addGate)
+    this.menus = []; // 바깥에서 음식을 사는 자리 (food.js의 addSpots에 넘긴다)
     this.cells = new Map();
     this.#ground(); this.#marks(); this.#rivers(); this.#bridges(); this.#buildings(); this.#stairs(); this.#lamps(); this.#poles(); this.#signals();
-    this.#stations(); this.#stops(); this.#carts(); this.#park(); this.#market(); this.#school(); this.#hanok(); this.#hill(); this.#yard(); this.#lots(); this.#benches();
+    this.#stations(); this.#stops(); this.#carts(); this.#park(); this.#market(); this.#school(); this.#hanok(); this.#hill(); this.#yard(); this.#lots(); this.#benches(); this.#menus(); this.#gates();
     for (const s of this.cells.values()) {
       if (!s.body.empty) this.group.add(s.body.mesh(paintMat));
       if (!s.lit.empty) this.group.add(s.lit.mesh(this.glow, { cast: false, receive: false }));
       if (!s.dim.empty) this.group.add(s.dim.mesh(this.dark, { cast: false, receive: false }));
+      if (!s.food.empty) this.group.add(s.food.mesh(this.cards.mat, { cast: false, receive: false, uv: true }));
       if (!s.board.empty) this.group.add(s.board.mesh(this.boards.mat, { cast: false, receive: false, uv: true }));
     }
     this.cells = null;
@@ -49,7 +52,7 @@ export class TownProps {
   /** (x, z)가 있는 칸의 도구 묶음. 칸마다 한 덩어리라서 안 보이는 칸은 그리지 않는다. */
   #cell(x, z) {
     const k = `${Math.floor(x / 76)},${Math.floor(z / 76)}`;
-    if (!this.cells.has(k)) this.cells.set(k, { body: new Kit(), lit: new Kit(), dim: new Kit(), board: new Kit(), boards: this.boards });
+    if (!this.cells.has(k)) this.cells.set(k, { body: new Kit(), lit: new Kit(), dim: new Kit(), board: new Kit(), food: new Kit(), boards: this.boards, cards: this.cards, fronts: this.fronts });
     return this.cells.get(k);
   }
   #at(x, z, yaw = 0, y = this.T.heightAt(x, z)) {
@@ -186,6 +189,36 @@ export class TownProps {
       const [x, z] = this.#to(b.x, b.z, b.yaw, DOOR_U, b.d / 2 + 1.25);
       this.doors.push({ id: b.door.id, name: b.door.name, x, z, yaw: Math.atan2(-sn, -cs), room: b.door.room });
     }
+  }
+  /** 음식 그림이 준비되면 가게 앞 그림판에 그린다 */
+  showFoods(pictures) {
+    const go = () => this.cards.draw(pictures);
+    go(); document.fonts?.load('700 34px Gaegu', '가나다').then(go).catch(() => {});
+  }
+  /** 게임하러 가는 문: 줄무늬 기둥 둘과 간판, 그 위에 게임마다 다른 장식 */
+  #gates() {
+    const S = ZONES.school, M = ZONES.market;
+    for (const [game, name, x, z, yaw, c, c2] of [['soccer', '구름 축구장', PARK.pitch[0], PARK.pitch[1] + 14.6, 0, '#4f8f8a', '#7fb8ae'], ['stones', '구르는 돌 언덕', -9, 103.5, Math.PI, '#a5795a', '#c99a6b'], ['fps', '물감 퐁퐁 운동장', S.x, S.z + 27, 0, '#7d6bb0', '#a899d6'], ['maze', '시장 속 미로', M.x - 14, M.z + M.d / 2 + 2.6, 0, '#a8465a', '#cf7486']]) {
+      const y = this.T.heightAt(x, z), K = this.#at(x, z, yaw, y), k = K.body;
+      for (const q of [-1.9, 1.9]) { for (let i = 0; i < 6; i++) k.prism(q, 0, 0.42, 0.42, 0.21, i * 0.5, i * 0.5 + 0.5, i % 2 ? CREAM : c); k.add(paint(ball(), '#ffd98a', { p: [q, 3.2, 0], s: 0.27, top: '#fff2c4' })); this.col.add(...this.#to(x, z, yaw, q, 0), 0.28, y + 3); }
+      k.box(0, 2.35, 0, 3.5, 0.78, 0.22, c, c2, true); this.boards.put(K.board, k, name, 0, 2.74, 0.13, 3.2, c);
+      k.quad([-1.7, 0.05, 1.3], [1.7, 0.05, 1.3], [1.7, 0.05, -1.3], [-1.7, 0.05, -1.3], [0, 1, 0], c2);
+      if (game === 'soccer') { k.add(paint(ball(), '#ffffff', { p: [0, 3.62, 0], s: 0.5 })); for (let i = 0; i < 7; i++) { const a = i * 2.4, h = 1 - i / 3.4, r = Math.sqrt(Math.max(0, 1 - h * h)); k.add(paint(ball(1), '#40394a', { p: [Math.cos(a) * r * 0.45, 3.62 + h * 0.45, Math.sin(a) * r * 0.45], s: 0.13 })); } }
+      if (game === 'stones') for (const [a, b, r] of [[-0.75, 3.45, 0.38], [0.15, 3.65, 0.56], [0.98, 3.4, 0.31]]) k.add(paint(ball(1), '#a69f98', { p: [a, b, 0], s: [r, r * 0.92, r], top: '#d3cbc0' }));
+      if (game === 'fps') for (const [a, b, r, q] of [[-0.9, 3.4, 0.34, '#e0705d'], [-0.2, 3.62, 0.5, '#f5c33c'], [0.62, 3.45, 0.38, '#5b8fc9'], [1.15, 3.32, 0.22, '#6fae5a']]) k.add(paint(ball(), q, { p: [a, b, 0], s: r }));
+      if (game === 'maze') { for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) if ((i * 3 + j * 2) % 4) k.box(-1.2 + i * 0.6, 3.13 + j * 0.3, 0, 0.56, 0.28, 0.3, '#6fa556', '#9acb6e', true); k.add(paint(ball(1), '#ffe08a', { p: [1.2, 4.2, 0], s: 0.18 })); }
+      const [dx, dz] = this.#to(x, z, yaw, 0, 1.2); this.gates.push({ game, x: dx, y: this.T.heightAt(dx, dz), z: dz, yaw });
+    }
+  }
+  /** 음식을 사는 자리: 그림판 앞, 수레, 시장 */
+  #menus() {
+    for (const { b, name, u, list } of this.fronts) this.menus.push({ food: list, look: 'none', at: this.#to(b.x, b.z, b.yaw, u, b.d / 2 + 1.15), r: 1.7, label: `${name} 차림표 보기`, name, quiet: true });
+    const by = (id) => PLAN.buildings.find((b) => b.door?.id === id), bun = by('town-bunsik');
+    if (bun) this.menus.push({ food: ['fishcake', 'tteokbokki', 'sundae'], look: 'none', at: this.#to(bun.x, bun.z, bun.yaw, -bun.w / 2 + 2, bun.d / 2 + 1.5), r: 2, label: '분식 고르기', name: '참새네 분식' });
+    const cart = (kind) => { const c = PLAN.carts.find((q) => q.kind === kind); return this.#to(c.x, c.z, c.yaw, 0, 1.2); };
+    this.menus.push({ food: ['bungeo', 'hotteok'], look: 'none', at: cart('bungeo'), r: 2.2, label: '붕어빵 수레 구경하기', name: '붕어빵 세 마리' }, { food: ['fishcake', 'gimbap', 'mandu'], look: 'none', at: cart('pocha'), r: 2.8, label: '포장마차 차림표 보기', name: '한 그릇만 더' }, { food: ['tteokbokki', 'sundae', 'kalguksu'], look: 'none', at: cart('pocha2'), r: 2.8, label: '포장마차 차림표 보기', name: '달 뜨면 여는 집' });
+    const M = ZONES.market;
+    [[19.5, 9, ['mandarin', 'apple', 'corn'], '#e0705d', '시장 과일 수레'], [19.5, -2, ['hotteok', 'kkwabaegi', 'tteok'], '#d99a45', '시장 간식 수레'], [19.5, -13, ['pajeon', 'sundae', 'jokbal'], '#4f8f8a', '시장 부침 수레']].forEach(([u, v, food, color, name]) => this.menus.push({ food, look: 'cart', at: [M.x + u, M.z + v], yaw: -Math.PI / 2, r: 2.3, color, label: `${name} 구경하기`, name }));
   }
   /** 가게 앞에 내놓은 것들 */
   #stall(b, y) {
@@ -506,7 +539,7 @@ export class TownProps {
 
   update(dt, t, night) {
     this.glow.color.lerpColors(DAY, LIT, night); this.dark.color.lerpColors(DAY2, DIM, night);
-    this.boards.mat.color.lerpColors(PLAIN, WHITE, night);
+    this.boards.mat.color.lerpColors(PLAIN, WHITE, night); this.cards.mat.color.copy(this.boards.mat.color);
     this.poolMat.opacity = night * 0.62; this.pools.visible = night > 0.02;
     for (const { node, c, i } of this.lights) {
       const s = signal(node, c, t);

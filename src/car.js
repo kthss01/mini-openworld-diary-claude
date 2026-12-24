@@ -4,10 +4,22 @@ import { climbIn, roll, nudge, pose, chase, brakeLamp, engineOn, engineRun, engi
 import { DriveGuide } from './drive-guide.js';
 
 // 타고 다니는 자동차. 모두 이 게임을 위해 새로 디자인했다. 앞은 +z.
-// 순서가 곧 친구에게 보내는 번호라서, 새 탈것은 맨 뒤에 추가한다. 앞의 넷은 도시, 뒤의 둘은 신설동 골목에 서 있다.
-export const CAR_KINDS = ['통통이', '달팽이차', '당근 트럭', '구름차', '동네 스쿠터', '마을버스'];
+// 순서가 곧 친구에게 보내는 번호라서, 새 탈것은 맨 뒤에 추가한다. 어떤 것이 어디에 서 있는지는 배경의 자료(CAR_SPOTS)가 정한다.
+export const CAR_KINDS = ['통통이', '달팽이차', '당근 트럭', '구름차', '동네 스쿠터', '마을버스', '자전거', '둘이 타는 자전거'];
 /** 타는 사람의 발이 놓이는 자리 (자동차 기준) */
 export const SEAT = [0, 0.42, -0.12];
+export const seatOf = (kind) => FORM[kind]?.seat ?? SEAT;
+/** 함께 타는 친구들의 자리. 종류마다 앉는 곳이 다르다: 뒤 트렁크, 달팽이 껍데기 위, 당근 더미, 구름, 배달 상자, 버스 안과 지붕, 짐받이 */
+export const GUESTS = [
+  [[-0.42, 0.63, -1.2], [0.42, 0.63, -1.2]], [[0, 1.8, -1.3], [0, 0.62, 1.02]], [[-0.42, 1.12, -1.35], [0.42, 1.12, -1.35]], [[-0.45, 0.98, -1.3], [0.45, 0.98, -1.3]], [[0, 1.15, -0.98]],
+  [[-0.45, 0.68, -1.45], [0.45, 0.68, -1.45], [-0.45, 2.25, 0.5], [0.45, 2.25, 0.5], [-0.45, 2.25, -0.7], [0.45, 2.25, -0.7], [0, 2.25, 1.5]], [[0, 0.6, -0.98]], [[0, 0.52, -0.82]],
+];
+export const isBike = (kind) => kind === 6 || kind === 7;
+/** 페달을 밟는 다리와 손잡이를 잡은 팔 */
+export function pedal(hero, turn) {
+  hero.legs.forEach((l, i) => { l.rotation.x = -0.95 + Math.sin(turn + i * Math.PI) * 0.5; });
+  for (const a of hero.arms) { a.rotation.x = -1.2; a.rotation.z = 0; }
+}
 const WHEEL = 0.38, AXLE = 1.12, TRACK = 0.86;
 
 const ball = (d = 2) => new THREE.IcosahedronGeometry(1, d);
@@ -41,6 +53,16 @@ const shell = (c, top, trim) => [
 ];
 const face = (x, y, z) => [...[-1, 1].map((s) => paint(ball(1), '#f3a48f', { p: [s * (x + 0.2), y - 0.2, z - 0.04], s: [0.11, 0.07, 0.05] })), paint(torus(0.12, 0.02, 12, Math.PI), '#5a5262', { p: [0, y - 0.12, z + 0.03], r: [0, 0, Math.PI] })];
 
+/** 자전거의 관 하나: (y, z)에서 (y, z)까지 */
+const tube = (y1, z1, y2, z2, r, c, x = 0) => paint(cyl(r, r, Math.hypot(y2 - y1, z2 - z1), 8), c, { p: [x, (y1 + y2) / 2, (z1 + z2) / 2], r: [Math.atan2(z2 - z1, y2 - y1), 0, 0] });
+/** 두 자전거의 공통 부분: 앞 포크, 손잡이, 종, 바구니, 흙받기 */
+const bike = (c, top, a) => [
+  ...[-1, 1].map((q) => tube(0.38, a, 0.86, a - 0.24, 0.022, c, q * 0.07)), tube(0.8, a - 0.24, 1.18, a - 0.38, 0.032, '#8f93a8'), paint(cyl(0.026, 0.026, 0.72, 8), '#8f93a8', { p: [0, 1.18, a - 0.38], r: [0, 0, Math.PI / 2] }),
+  ...[-1, 1].map((q) => paint(cyl(0.045, 0.045, 0.18, 10), '#8a5a4a', { p: [q * 0.36, 1.18, a - 0.38], r: [0, 0, Math.PI / 2] })), paint(ball(1), '#e2b04e', { p: [0.2, 1.24, a - 0.38], s: [0.05, 0.04, 0.05], top: '#ffe08a' }),
+  paint(soft(0.5, 0.3, 0.34, 0.06), '#c99a6b', { p: [0, 1.0, a + 0.08], top: '#e6c791' }), paint(box3(0.4, 0.02, 0.25), '#8a6a4a', { p: [0, 1.152, a + 0.08] }), ...[-0.06, 0.06].map((y) => paint(box3(0.52, 0.02, 0.36), '#a87f4e', { p: [0, 1.0 + y, a + 0.08] })),
+  ...[a, -a].map((z) => paint(torus(0.43, 0.035, 14, Math.PI * 0.8), top, { p: [0, 0.4, z], r: [0, Math.PI / 2, 0.3] })), paint(cyl(0.11, 0.11, 0.03, 16), '#8f93a8', { p: [0.07, 0.32, a > 1 ? 0.18 : -0.05], r: [0, 0, Math.PI / 2] }),
+];
+
 const BODY = [
   () => [...shell('#e0705d', '#f39a80', '#fff8ea'), ...face(0.5, 0.82, 1.6), // 통통이
     paint(soft(0.34, 0.06, 1.0, 0.028), '#fff8ea', { p: [0, 1.08, 1.02] }), paint(torus(0.34, 0.12), '#5a5262', { p: [0, 0.86, -1.72] }), paint(ball(1), '#fff8ea', { p: [0, 0.86, -1.78], s: [0.2, 0.2, 0.09] })],
@@ -69,9 +91,16 @@ const BODY = [
       ...face(0.52, 0.72, 1.93), paint(soft(2.06, 0.18, 0.3, 0.08), cream, { p: [0, 0.4, 1.88] }), paint(soft(2.06, 0.18, 0.3, 0.08), cream, { p: [0, 0.4, -1.88] }), ...[-1, 1].map((s) => paint(ball(1), '#e0705d', { p: [s * 0.66, 0.78, -1.93], s: [0.13, 0.1, 0.05] })),
       ...[-1, 1].flatMap((s) => [1, -1].map((q) => paint(torus(0.46, 0.09, 14, Math.PI), top, { p: [s * 0.94, 0.42, q * 1.18], r: [0, Math.PI / 2, 0] }))), ...[-1, 1].map((s) => paint(soft(0.08, 0.3, 0.16, 0.04), '#5a5262', { p: [s * 1.12, 1.9, 1.86] }))];
   },
+  () => [...bike('#f2b63c', '#ffd982', 0.78), // 자전거: 앞 바구니와 짐받이
+    paint(soft(0.34, 0.09, 0.36, 0.04), '#8a5a4a', { p: [0, 0.9, -0.2], top: '#b07a62' }), tube(0.32, -0.05, 0.86, -0.2, 0.032, '#f2b63c'), tube(0.32, -0.05, 0.86, 0.5, 0.036, '#f2b63c'), tube(0.78, -0.2, 0.82, 0.5, 0.032, '#f2b63c'), tube(0.32, -0.05, 0.38, -0.78, 0.026, '#f2b63c'), tube(0.78, -0.2, 0.38, -0.78, 0.024, '#f2b63c'),
+    paint(soft(0.4, 0.05, 0.62, 0.022), '#c99a6b', { p: [0, 0.94, -0.95], top: '#dcb384' }), ...[-1, 1].map((q) => tube(0.38, -0.78, 0.92, -1.1, 0.014, '#8f93a8', q * 0.16)), paint(ball(1), '#e0705d', { p: [0, 0.8, -1.24], s: [0.07, 0.05, 0.03] })],
+  () => [...bike('#5b8fc9', '#9cc3ec', 1.12), // 둘이 타는 자전거: 안장 둘, 손잡이 둘
+    ...[0.12, -0.92].map((z) => paint(soft(0.34, 0.09, 0.36, 0.04), '#8a5a4a', { p: [0, 0.9, z], top: '#b07a62' })), ...[[0.18, 0.12], [-0.78, -0.92]].map(([a, b]) => tube(0.32, a, 0.86, b, 0.032, '#5b8fc9')),
+    tube(0.32, 0.18, 0.86, 0.84, 0.036, '#5b8fc9'), tube(0.78, 0.12, 0.82, 0.84, 0.032, '#5b8fc9'), tube(0.32, 0.18, 0.32, -0.78, 0.034, '#5b8fc9'), tube(0.78, 0.12, 0.7, -0.88, 0.032, '#5b8fc9'), tube(0.32, 0.18, 0.7, -0.88, 0.026, '#9cc3ec'), tube(0.32, -0.78, 0.38, -1.12, 0.026, '#5b8fc9'), tube(0.7, -0.92, 0.38, -1.12, 0.024, '#5b8fc9'),
+    tube(0.86, 0.06, 1.16, -0.32, 0.022, '#8f93a8'), paint(cyl(0.024, 0.024, 0.6, 8), '#8f93a8', { p: [0, 1.16, -0.34], r: [0, 0, Math.PI / 2] }), ...[-1, 1].map((q) => paint(cyl(0.04, 0.04, 0.16, 10), '#8a5a4a', { p: [q * 0.3, 1.16, -0.34], r: [0, 0, Math.PI / 2] })), paint(ball(1), '#e0705d', { p: [0, 0.8, -1.36], s: [0.07, 0.05, 0.03] })],
 ];
 /** 바퀴와 전조등 자리가 다른 탈것. 적지 않은 것은 처음 값을 쓴다. */
-const FORM = { 4: { track: [0], axle: 0.86, wide: 0.55, lamps: [[0, 1.12, 0.78, 0.12]] }, 5: { axle: 1.18, track: [-0.9, 0.9], lamps: [[-0.62, 0.8, 1.9, 0.16], [0.62, 0.8, 1.9, 0.16]] } };
+const FORM = { 4: { track: [0], axle: 0.86, wide: 0.55, lamps: [[0, 1.12, 0.78, 0.12]] }, 6: { track: [0], axle: 0.78, seat: [0, 0.48, -0.16], spokes: true, lamps: [[0, 0.84, 1.06, 0.07]] }, 7: { track: [0], axle: 1.12, seat: [0, 0.48, 0.14], spokes: true, lamps: [[0, 0.84, 1.4, 0.07]] }, 5: { axle: 1.18, track: [-0.9, 0.9], lamps: [[-0.62, 0.8, 1.9, 0.16], [0.62, 0.8, 1.9, 0.16]] } };
 const lampMat = new THREE.MeshBasicMaterial({ color: '#fff3c8' });
 const cache = {};
 const once = (key, make) => (cache[key] ??= make());
@@ -83,11 +112,11 @@ const once = (key, make) => (cache[key] ??= make());
 export function carMesh(kind = 0) {
   kind = Number.isInteger(kind) && BODY[kind] ? kind : 0;
   const g = new THREE.Group(), body = new THREE.Mesh(once(`b${kind}`, () => merge(BODY[kind]())), paintMat);
-  const { track = [-TRACK, TRACK], axle = AXLE, wide = 1, lamps: at = [-1, 1].map((q) => [q * 0.52, 0.84, 1.58, 0.17]) } = FORM[kind] ?? {};
+  const { track = [-TRACK, TRACK], axle = AXLE, wide = 1, spokes = false, lamps: at = [-1, 1].map((q) => [q * 0.52, 0.84, 1.58, 0.17]) } = FORM[kind] ?? {};
   const lamps = new THREE.Mesh(once(`lamp${kind}`, () => merge(at.map(([x, y, z, r]) => paint(ball(2), '#fff', { p: [x, y, z], s: [r, r, r * 0.6] })))), lampMat);
   body.castShadow = body.receiveShadow = true;
   g.add(body, lamps);
-  const wheel = once('wheel', () => merge([paint(cyl(WHEEL, WHEEL, 0.26, 20), '#5a5262', { r: [0, 0, Math.PI / 2] }), paint(cyl(0.23, 0.23, 0.29, 14), '#fff8ea', { r: [0, 0, Math.PI / 2] }), ...[0, 1, 2, 3, 4].map((i) => paint(ball(1), '#e2b04e', { p: [0, Math.cos(i * 1.257) * 0.14, Math.sin(i * 1.257) * 0.14], s: [0.16, 0.035, 0.035] }))]));
+  const wheel = spokes ? once('spokes', () => merge([paint(torus(0.35, 0.035, 26), '#5a5262', { r: [0, Math.PI / 2, 0] }), paint(torus(0.31, 0.014, 24), '#d9dde4', { r: [0, Math.PI / 2, 0] }), paint(cyl(0.05, 0.05, 0.12, 10), '#8f93a8', { r: [0, 0, Math.PI / 2] }), ...[0, 1, 2, 3, 4].map((i) => paint(cyl(0.007, 0.007, 0.62, 4), '#d9dde4', { r: [i * 0.628, 0, 0] }))])) : once('wheel', () => merge([paint(cyl(WHEEL, WHEEL, 0.26, 20), '#5a5262', { r: [0, 0, Math.PI / 2] }), paint(cyl(0.23, 0.23, 0.29, 14), '#fff8ea', { r: [0, 0, Math.PI / 2] }), ...[0, 1, 2, 3, 4].map((i) => paint(ball(1), '#e2b04e', { p: [0, Math.cos(i * 1.257) * 0.14, Math.sin(i * 1.257) * 0.14], s: [0.16, 0.035, 0.035] }))]));
   const wheels = [], steer = [];
   for (const q of [1, -1]) for (const x of track) {
     const hub = new THREE.Group(), m = new THREE.Mesh(wheel, paintMat);
@@ -95,7 +124,7 @@ export function carMesh(kind = 0) {
     hub.add(m); g.add(hub); wheels.push(m);
     if (q > 0) steer.push(hub);
   }
-  g.userData = { wheels, steer, seat: SEAT, body };
+  g.userData = { wheels, steer, seat: seatOf(kind), body };
   return g;
 }
 
@@ -104,6 +133,7 @@ export class Cars {
   constructor({ spots, terrain, props, colliders, state, input, cam, sound, hero, toast }) {
     Object.assign(this, { T: terrain, props, col: colliders, state, input, cam, sound, hero });
     this.group = new THREE.Group();
+    this.walkers = null; this.host = null; this.onGuest = () => {}; // host: 지금 얻어 탄 차의 주인(함께 걷는 친구)
     this.now = null; this.v = 0; this.steer = 0; this.pitch = 0; this.roll = 0; this.stopping = false; this.shake = 0;
     this.list = spots.map(([kind, x, z, yaw]) => {
       const mesh = carMesh(kind), car = { kind, name: CAR_KINDS[kind], mesh, x, z, yaw, y: 0, hit: [{ r: 0.95 }, { r: 0.95 }] };
@@ -148,17 +178,65 @@ export class Cars {
     for (const c of this.list) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (!c.lent && d < bd && Math.abs(c.y - p.y) < 1.5) { best = c; bd = d; } }
     return best;
   }
+  /** 친구가 몰고 있고 빈자리가 남은 탈것 */
+  #hostNear() {
+    const p = this.state.pos;
+    let best = null, bd = 3.6;
+    for (const f of this.walkers?.here ?? []) {
+      if (!f.car || this.walkers.crew(f.n).length >= GUESTS[f.ride - 1].length) continue;
+      const q = f.group.position, d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < bd && Math.abs(q.y - p.y) < 1.5) { best = f; bd = d; }
+    }
+    return best;
+  }
+  /** 친구의 뒷자리에 앉는다 */
+  #join(f) {
+    const s = this.state;
+    this.host = f; this.v = 0;
+    Object.assign(s, { ride: f.ride, on: f.n, yawV: 0, lift: 0, grounded: true, swim: false, glide: false, sit: false, speed: 0, buffer: 0 });
+    s.vel.set(0, 0, 0);
+    this.wasWant = this.cam.want; this.cam.want = Math.max(this.cam.want, 9.5); this.cam.idle = 2;
+    this.sound.jump(); this.onGuest();
+  }
+  /** 얻어 탄 차에서 내린다. 차 옆의 빈자리를 찾고, 없으면 차가 있던 곳에 선다. */
+  #hopOff() {
+    const s = this.state, f = this.host, c = f.group.position, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
+    s.pos.copy(c); s.pos.y = this.floor(c.x, c.z, c.y + 0.4);
+    const spot = [[1.75, 0], [-1.75, 0], [1.75, -0.8], [-1.75, -0.8], [0, -2.7], [0, 2.7], [2.6, 0], [-2.6, 0]].map(([a, b]) => [c.x + cs * a + sn * b, c.z - sn * a + cs * b]).find(([x, z]) => this.#free(x, z));
+    if (spot) { s.pos.x = spot[0]; s.pos.z = spot[1]; s.pos.y = this.floor(spot[0], spot[1], s.pos.y + 0.3); }
+    this.host = null;
+    s.vel.set(0, 0, 0); s.view.copy(s.pos);
+    Object.assign(s, { ride: 0, on: 0, speed: 0, yawV: 0, lift: 0, grounded: true });
+    this.hero.root.rotation.set(0, s.yaw, 0); this.hero.root.position.copy(s.pos);
+    this.cam.want = this.wasWant;
+    this.sound.land(); this.onGuest();
+  }
+  /** 얻어 탄 동안: 친구가 모는 차의 내 자리를 따라간다 */
+  #along() {
+    const s = this.state, f = this.host, seat = GUESTS[f.ride - 1]?.[this.walkers.crew(f.n).indexOf(this.walkers.me())];
+    if (!f.car || !f.group.visible || this.walkers.list.get(f.id) !== f || !seat) return this.#hopOff();
+    f.car.updateWorldMatrix(true, false);
+    s.view.set(...seat).applyMatrix4(f.car.matrixWorld); s.pos.copy(s.view);
+    s.yaw = s.viewYaw = f.yaw; s.speed = Math.min(15, f.v ?? 0);
+    this.hero.root.position.copy(s.view);
+    f.car.getWorldQuaternion(this.hero.root.quaternion);
+    if (f.ride === 8) pedal(this.hero, f.spin ?? 0);
+  }
   /** 안내 글. 할 일이 없으면 null */
   ask() {
+    if (this.host) return `${this.host.name}의 ${CAR_KINDS[this.host.ride - 1] ?? '차'}에서 내리기`;
     if (this.now) return this.stopping ? '세우는 중…' : '내리기';
-    const s = this.state, c = !s.swim && s.grounded && s.observing <= 0 && this.near();
+    const s = this.state, ok = !s.swim && s.grounded && s.observing <= 0, h = ok && !this.now && this.#hostNear(), c = ok && this.near();
+    if (h) return `${h.name}의 ${CAR_KINDS[h.ride - 1]} 함께 타기`;
     return c ? `${c.name} 타기` : null;
   }
   /** E를 눌렀을 때. 자동차 일로 처리했으면 true */
   use() {
+    if (this.host) { this.#hopOff(); return true; }
     if (this.now) { this.stopping = true; if (Math.abs(this.v) < 2.5) this.leave(); return true; }
     if (!this.ask()) return false;
-    this.#board(this.near());
+    const h = this.#hostNear();
+    if (h) this.#join(h); else this.#board(this.near());
     return true;
   }
 
@@ -186,9 +264,9 @@ export class Cars {
     // 차와 그 자리 사이를 벽이나 담장이 가로막고 있으면 안 된다
     for (let k = 1; k < 6; k++) {
       const a = lerp(s.x, x, k / 6), b = lerp(s.z, z, k / 6), p = _q.set(a, y, b);
-      this.now.hit.forEach((h) => { h.off = true; });
+      this.now?.hit.forEach((h) => { h.off = true; });
       this.col.resolve(p, 0.05);
-      this.now.hit.forEach((h) => { h.off = false; });
+      this.now?.hit.forEach((h) => { h.off = false; });
       if (Math.hypot(p.x - a, p.z - b) > 0.01) return false;
     }
     return true;
@@ -196,6 +274,7 @@ export class Cars {
   /** 내린다. 옆자리부터 차례로 안전한 곳을 찾고, 정말 없으면 내리지 않는다(force면 차만 두고 떠난다). */
   leave(force = false) {
     const car = this.now, s = this.state;
+    if (this.host) { this.#hopOff(); return true; }
     if (!car) return false;
     Object.assign(car, { x: s.pos.x, y: s.pos.y, z: s.pos.z, yaw: s.yaw, pitch: this.pitch, roll: this.roll });
     this.#park(car);
@@ -235,6 +314,7 @@ export class Cars {
   drive(dt) {
     const s = this.state, p = s.pos, ax = this.input.axis(), touch = Math.hypot(this.input.stick.x, this.input.stick.y) > 0.1;
     s.sit = false;
+    if (this.host) return;
     if (this.input.hit('Space')) { this.#horn(); this.honk = 1.5; } // honk: 스스로 달리는 차가 듣고 비켜 준다
     // 조이스틱은 옆으로 밀어도 천천히 나아가며 돈다
     let go = touch && ax.y > -0.35 ? Math.max(ax.y, Math.abs(ax.x) * 0.55) : ax.y;
@@ -281,6 +361,7 @@ export class Cars {
     this.beamMat.opacity = night * 0.75;
     this.guide.update(dt);
     const car = this.now, s = this.state;
+    if (this.host) return this.#along();
     if (!car) return;
     const { wheels, steer, body } = car.mesh.userData;
     car.mesh.position.copy(s.view);
@@ -291,8 +372,10 @@ export class Cars {
     for (const m of wheels) m.rotation.x += (this.v * dt) / WHEEL;
     for (const h of steer) h.rotation.y = -this.steer * 0.45;
     car.mesh.updateMatrixWorld();
-    this.hero.root.position.set(...SEAT).applyMatrix4(car.mesh.matrixWorld);
+    this.hero.root.position.set(...seatOf(car.kind)).applyMatrix4(car.mesh.matrixWorld);
     this.hero.root.quaternion.copy(car.mesh.quaternion);
+    this.spin = ((this.spin ?? 0) + this.v * dt * 1.5) % 6.2832;
+    if (isBike(car.kind)) pedal(this.hero, this.spin);
     if (this.eng) engineRun(this.eng, this.sound, s.speed, s.paused);
   }
 
@@ -303,6 +386,7 @@ export class Cars {
   /** 휴대폰의 점프 버튼은 타는 동안 경적이 된다 */
   #jumpLabel(label) { document.getElementById('btn-jump').textContent = label; }
   #horn() {
+    if (isBike(this.now.kind)) { for (const at of [0, 0.13, 0.42, 0.55]) this.sound.tone(this.now.kind === 6 ? 2093 : 1760, { at, dur: 0.35, vol: 0.045 }); return; } // 따르릉
     const base = [392, 330, 294, 440, 494, 262][this.now.kind];
     for (const [f, at] of [[base, 0], [base * 1.26, 0], [base, 0.17], [base * 1.26, 0.17]]) this.sound.tone(f, { at, dur: 0.15, vol: 0.07, type: 'triangle' });
   }

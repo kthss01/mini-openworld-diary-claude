@@ -1,0 +1,50 @@
+/* 용돈 표시, 옷가게와 옷장. 색과 글꼴은 style.css의 변수를 쓴다. */
+#purse { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 134px); left: max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 11px; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; }
+#purse:hover { background: #fff; }
+#purse .coin { width: 24px; height: 24px; border-radius: 50%; background: #ffcf4a; border: 3px solid #d99a2f; box-sizing: border-box; }
+#purse b { font-size: 21px; font-variant-numeric: tabular-nums; }
+#purse small { padding-left: 9px; font-size: 18px; color: #6b6173; border-left: 2px solid #e6dcc8; }
+#purse kbd { width: 26px; height: 26px; font-size: 16px; border-radius: 7px; }
+#purse i { position: absolute; left: 44px; top: 100%; font-size: 21px; font-weight: 700; font-style: normal; opacity: 0; pointer-events: none; text-shadow: 0 0 5px #fffaf0, 0 0 5px #fffaf0; }
+#purse i.plus { color: #2f7a4d; }
+#purse i.minus { color: #b8432f; }
+#purse i.on { animation: purse-change 1.6s ease-out; }
+@keyframes purse-change { 0% { opacity: 0; transform: translateY(-6px); } 18%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(10px); } }
+.in-games #purse { display: none; }
+
+#shop { margin: auto; padding: 0; border: 0; background: none; color: inherit; width: min(980px, 94vw); max-width: none; max-height: none; }
+#shop::backdrop { background: #2b334d73; }
+#shop .sheet { display: grid; grid-template-columns: 300px 1fr; gap: 22px; width: auto; max-width: none; height: min(620px, 88vh); overflow: hidden; box-sizing: border-box; }
+.shop-look { display: flex; flex-direction: column; min-height: 0; text-align: center; }
+.shop-look img { display: block; width: 100%; aspect-ratio: 1; border-radius: 16px; }
+.shop-look h3 { margin-top: 12px; font-size: 26px; line-height: 1.2; }
+.shop-look p { font-size: 19px; color: #6b6173; }
+.shop-go { margin-top: auto; min-height: 52px; }
+.shop-go button { width: 100%; min-height: 50px; font-size: 21px; font-weight: 700; color: var(--paper); background: var(--blue); border-radius: 12px; }
+.shop-go button:disabled { color: #6b6173; background: #f0e6d2; cursor: default; }
+.shop-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.shop-list header { display: flex; align-items: center; gap: 14px; }
+.shop-list header h2 { margin-right: auto; }
+.shop-coins { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.shop-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.shop-tabs button { min-height: 42px; padding: 3px 18px; font-size: 20px; font-weight: 700; background: #f0e6d2; border-radius: 10px; }
+.shop-tabs button[aria-pressed="true"] { color: var(--paper); background: var(--coral); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; align-content: start; flex: 1; min-height: 0; padding: 4px 4px 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #cdbb98 transparent; }
+.shop-item { padding: 7px 7px 9px; text-align: center; background: var(--paper); border-radius: 14px; box-shadow: 0 3px 0 #40394a26; }
+.shop-item:hover { transform: translateY(-2px); }
+.shop-item[aria-pressed="true"] { outline: 4px solid var(--blue); outline-offset: -1px; }
+.shop-item img { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; }
+.shop-item strong { display: block; margin-top: 6px; font-size: 19px; line-height: 1.2; }
+.shop-item small { font-size: 18px; color: #a8412f; font-weight: 700; }
+.shop-item small.mine { color: #2f7a4d; }
+.shop-none { grid-column: 1 / -1; padding: 30px 10px; font-size: 20px; text-align: center; color: #6b6173; }
+
+@media (max-width: 760px) {
+  #purse { top: 190px; }
+  #purse small, #purse kbd { display: none; }
+  #shop .sheet { grid-template-columns: 1fr; height: 92dvh; overflow-y: auto; }
+  .shop-look img { width: 180px; margin: 0 auto; }
+  .shop-go { margin-top: 10px; }
+  .shop-grid { overflow: visible; }
+}
+@media (pointer: coarse) { #purse kbd { display: none; } }
