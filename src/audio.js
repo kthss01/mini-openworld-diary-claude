@@ -61,6 +61,11 @@ export class Sound {
   footstep(water) { this.puff(water ? 900 : 380 + Math.random() * 160, water ? 0.2 : 0.09, water ? 0.09 : 0.13); }
   jump() { this.tone(330, { dur: 0.17, vol: 0.09, type: 'triangle', to: 620 }); }
   land() { this.puff(220, 0.16, 0.22); }
+  place() { this.puff(500, 0.09, 0.2); this.tone(196, { dur: 0.12, vol: 0.1, type: 'triangle', to: 150 }); }
+  take() { this.tone(300, { dur: 0.13, vol: 0.08, type: 'triangle', to: 520 }); }
+  emote(i) { [523, 659, 587, 880, 698, 392, 740][i] && this.tone([523, 659, 587, 880, 698, 392, 740][i], { dur: 0.3, vol: 0.07, type: 'triangle' }); }
+  clap() { this.puff(1700, 0.1, 0.4); [784, 1047].forEach((f, i) => this.tone(f, { at: 0.04 + i * 0.07, dur: 0.4, vol: 0.08, type: 'triangle' })); }
+  chat() { this.tone(880, { dur: 0.12, vol: 0.05, type: 'triangle', to: 1100 }); }
   scribble() { for (let i = 0; i < 6; i++) setTimeout(() => this.puff(2600 + Math.random() * 900, 0.09, 0.05), i * 190); }
   found() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, { at: i * 0.11, dur: 0.9, vol: 0.1, type: 'triangle' })); }
   page() { this.puff(1800, 0.16, 0.1); }

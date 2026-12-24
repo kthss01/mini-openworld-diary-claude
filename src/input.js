@@ -11,10 +11,13 @@ export class Input {
     this.touchJump = false;
     this.enabled = false;
     this.dragging = false;
+    this.taps = []; // 이번 프레임에 끌지 않고 짧게 누른 것들
+    this.mouse = null; // 마우스가 가리키는 곳 (터치나 키보드만 쓰면 null)
+    const typing = (e) => e.target instanceof HTMLInputElement && e.target.type === 'text';
 
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector('dialog[open]')) return; // 창이 열려 있으면 키는 창이 쓴다
+      if (document.querySelector('dialog[open]') || typing(e)) return; // 창이나 글 쓰는 칸이 열려 있으면 키는 그쪽이 쓴다
       if (this.enabled && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
@@ -25,9 +28,11 @@ export class Input {
     // 마우스는 어디서든 드래그로 시점 회전, 터치는 왼쪽 절반이 조이스틱
     const pointers = new Map();
     let stickId = null, pinch = 0;
+    const downs = new Map();
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
       canvas.setPointerCapture(e.pointerId);
+      downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
       const left = e.pointerType === 'touch' && e.clientX < innerWidth * 0.45;
       if (left && stickId === null) {
         stickId = e.pointerId;
@@ -39,6 +44,7 @@ export class Input {
       canvas.classList.add('drag');
     });
     canvas.addEventListener('pointermove', (e) => {
+      this.mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null;
       if (e.pointerId === stickId) {
         let dx = (e.clientX - this.origin.x) / 52, dy = (e.clientY - this.origin.y) / 52;
         const l = Math.hypot(dx, dy);
@@ -73,7 +79,12 @@ export class Input {
       this.dragging = pointers.size > 0;
       if (!pointers.size) canvas.classList.remove('drag');
     };
-    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointerup', (e) => {
+      const d = downs.get(e.pointerId);
+      if (d && performance.now() - d.t < 400 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 9) this.taps.push({ x: e.clientX, y: e.clientY, button: e.button, touch: e.pointerType !== 'mouse' });
+      downs.delete(e.pointerId);
+      up(e);
+    });
     canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (this.enabled) this.look.zoom += Math.max(-0.9, Math.min(0.9, e.deltaY * (e.deltaMode ? 0.3 : 0.009))); }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -93,5 +104,5 @@ export class Input {
   get run() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchRun; }
   get jumpHeld() { return this.keys.has('Space') || this.touchJump; }
   hit(code) { return this.pressed.delete(code); }
-  endFrame() { this.pressed.clear(); this.look.x = this.look.y = this.look.zoom = 0; }
+  endFrame() { this.pressed.clear(); this.taps.length = 0; this.look.x = this.look.y = this.look.zoom = 0; }
 }

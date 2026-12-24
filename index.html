@@ -46,7 +46,10 @@
         <dt>Shift</dt><dd>달리기</dd>
         <dt>Space</dt><dd>점프, 공중에서 누르고 있으면 잎사귀 활공</dd>
         <dt>드래그, 휠</dt><dd>시점 회전, 거리 조절</dd>
-        <dt>E</dt><dd>관찰하기</dd>
+        <dt>E</dt><dd>관찰하기, 친구와 하이파이브</dd>
+        <dt>1~6 / T</dt><dd>감정 표현 / 표현 목록</dd>
+        <dt>B</dt><dd>블록 짓기 (E 놓기, Q 들기, R 돌리기)</dd>
+        <dt>Enter</dt><dd>친구와 채팅</dd>
         <dt>F</dt><dd>앉아 쉬기 (시간이 빨리 흘러요)</dd>
         <dt>J / M</dt><dd>수첩 / 큰 지도</dd>
         <dt>C</dt><dd>캐릭터 바꾸기, 함께 걷기</dd>
@@ -57,6 +60,16 @@
     <button id="minimap" type="button" aria-label="지도 크게 보기" aria-expanded="false"><canvas id="map" width="300" height="300"></canvas></button>
 
     <button id="prompt" type="button"><kbd>E</kbd><span id="prompt-name"></span></button>
+
+    <div class="acts"><button id="btn-chat" type="button" hidden>채팅</button><button id="btn-emote" type="button" aria-expanded="false" aria-controls="emotes">표현</button><button id="btn-build" type="button" aria-pressed="false">짓기</button></div>
+    <div id="emotes" role="group" aria-label="감정 표현" hidden></div>
+    <section id="builder" aria-label="블록 짓기" hidden>
+      <p id="build-note" role="status"></p>
+      <div class="moves"><button id="b-place" type="button">놓기 <kbd>E</kbd></button><button id="b-pick" type="button">들기 <kbd>Q</kbd></button><button id="b-turn" type="button">돌리기 <kbd>R</kbd></button><button id="b-done" type="button">그만 <kbd>B</kbd></button></div>
+      <div id="kinds" role="group" aria-label="블록 종류"></div>
+    </section>
+    <ul id="chat-log" aria-live="polite" aria-label="채팅" hidden></ul>
+    <form id="chat-form" hidden><input id="chat-text" type="text" autocomplete="off" enterkeyhint="send" placeholder="할 말을 적어 보세요" aria-label="채팅 글"><button type="submit">보내기</button></form>
 
     <div class="pad"><button id="btn-run" type="button" aria-pressed="false">달리기</button><button id="btn-jump" type="button">점프</button></div>
   </div>

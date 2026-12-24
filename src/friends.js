@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { clamp, lerp, wrapAngle } from './util.js';
 import { Hero } from './hero.js';
+import { Bubble } from './emotes.js';
+import { blockMesh } from './blocks.js';
+
+const INDOORS = 100; // 건물 안은 이보다 높은 곳에 있다. 안과 밖에서는 서로 보이지 않는다.
 
 const DELAY = 150; // 이만큼 늦춰 그려서, 띄엄띄엄 오는 위치 사이를 매끄럽게 잇는다 (ms)
 const LOST = 6000; // 이만큼 소식이 없으면 잠시 숨긴다 (ms)
@@ -30,18 +34,20 @@ export class Friends {
   get here() { return [...this.list.values()].filter((f) => f.group.visible); }
 
   /** 새로 온 사람이면 true */
-  hello(id, { look, crown }) {
+  hello(id, { look, crown, n }) {
     let f = this.list.get(id);
     const isNew = !f;
     if (isNew) {
       const used = [...this.list.values()].map((o) => o.color);
-      f = { id, color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0], hero: new Hero(look), group: new THREE.Group(), buf: [], off: null, heard: 0, yaw: null, air: 0 };
+      f = { id, color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0], hero: new Hero(look), group: new THREE.Group(), buf: [], off: null, heard: 0, yaw: null, air: 0, held: 0 };
       f.group.visible = false;
       f.group.add(f.hero.root);
+      f.bubble = new Bubble(f.group);
       this.group.add(f.group);
       this.list.set(id, f);
     } else if (f.hero.id !== look) { f.hero.wear(look); f.hero.land(6); }
     f.hero.setCrown(crown);
+    f.n = n;
     this.#label();
     return isNew;
   }
@@ -77,6 +83,8 @@ export class Friends {
     const f = this.list.get(id);
     if (!f) return null;
     this.#dropTag(f);
+    f.bubble.dispose();
+    f.hero.hold(null);
     f.hero.dispose();
     this.group.remove(f.group);
     this.list.delete(id);
@@ -85,11 +93,14 @@ export class Friends {
   }
   clear() { for (const id of [...this.list.keys()]) this.remove(id); }
 
-  showTags(on) { for (const f of this.list.values()) if (f.tag) f.tag.visible = on; }
+  emote(id, i) { const f = this.list.get(id); if (f) { f.hero.play(i); f.bubble.show(i); } return f; }
+  say(id, text) { const f = this.list.get(id); f?.bubble.say(text); return f; }
 
-  update(dt, camera, calm, now = performance.now()) {
+  showTags(on) { for (const f of this.list.values()) { if (f.tag) f.tag.visible = on; if (!on) f.bubble.sprite.visible = false; } }
+
+  update(dt, camera, calm, y = 0, now = performance.now()) {
     for (const f of this.list.values()) {
-      f.group.visible = f.buf.length > 0 && now - f.heard < LOST;
+      f.group.visible = f.buf.length > 0 && now - f.heard < LOST && (f.buf.at(-1).y > INDOORS) === (y > INDOORS);
       if (!f.group.visible) { f.yaw = null; continue; }
       const at = now - f.off - DELAY;
       while (f.buf.length > 1 && f.buf[1].t <= at) f.buf.shift();
@@ -108,9 +119,12 @@ export class Friends {
       f.air = s.grounded ? 0 : Math.min(f.air, vy);
       f.hero.update(dt, { speed: mix('speed'), vy, yaw: f.yaw, grounded: s.grounded, swim: s.swim, glide: s.glide, sit: s.sit, write: s.write, calm });
       // 이름표는 멀어져도 읽을 수 있게 조금씩 커진다
+      if (f.held !== s.held) { f.held = s.held; f.hero.hold(s.held ? blockMesh(s.held - 1) : null); }
+      const far = camera.position.distanceTo(p);
       const size = clamp(camera.position.distanceTo(p) * 0.085, 0.75, 6);
       f.tag.scale.set(size * 1.6, size * 0.5, 1);
       f.tag.position.y = (s.glide ? 2.85 : 2.25) - (s.sit ? 0.2 : 0) + size * 0.2;
+      f.bubble.update(dt, f.tag.position.y + size * 0.22, far, calm);
     }
   }
 }

@@ -141,6 +141,13 @@ export class Colliders {
       this.map.get(k).push({ x, z, r, top });
     }
   }
+  /** 한 칸짜리 네모(x..x+1, z..z+1)와 겹치는 것이 있는지 */
+  touches(x, z, y) {
+    for (let i = Math.floor((x - 1) / 12); i <= Math.floor((x + 2) / 12); i++) for (let j = Math.floor((z - 1) / 12); j <= Math.floor((z + 2) / 12); j++) {
+      for (const c of this.map.get(i * 1000 + j) ?? []) if (y < c.top && Math.hypot(c.x - Math.min(Math.max(c.x, x), x + 1), c.z - Math.min(Math.max(c.z, z), z + 1)) < c.r) return true;
+    }
+    return false;
+  }
   resolve(pos, radius) {
     const i0 = Math.floor(pos.x / 12), j0 = Math.floor(pos.z / 12);
     for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {

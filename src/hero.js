@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon, damp, clamp, smoothstep } from './util.js';
+import { EMOTES } from './emotes.js';
 import { LOOKS, DEFAULT_LOOK, part, pivot, sph } from './looks.js';
 
 /** 주인공. 생김새는 looks.js에서 가져오고, 움직임은 모두가 함께 쓴다. */
@@ -9,6 +10,8 @@ export class Hero {
     this.phase = 0; this.squash = 0; this.squashV = 0; this.blink = 2; this.sit = 0; this.swim = 0; this.glide = 0; this.write = 0; this.t = 0;
     this.lastYaw = 0; this.gait = 0; this.foot = 1; this.lean = 0; this.push = 0; this.lastSpeed = 0;
     this.crowned = false;
+    this.em = null; // 지금 하는 감정 표현 { id, t, time }
+    this.held = null; // 손에 든 블록
     this.wear(look);
   }
 
@@ -16,6 +19,7 @@ export class Hero {
   wear(id) {
     this.id = LOOKS[id] ? id : DEFAULT_LOOK;
     this.look = LOOKS[this.id];
+    this.held?.removeFromParent();
     this.dispose();
     const rig = this.rig = pivot(this.root, [0, 0, 0]);
     this.body = pivot(rig, [0, 0.6, 0]);
@@ -38,7 +42,15 @@ export class Hero {
     part(this.crown, new THREE.TorusGeometry(0.29, 0.035, 8, 24), '#6fa556', [0, 0, 0], 1, [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; part(this.crown, sph, ['#fbd0d6', '#fbdc74', '#ffffff'][i % 3], [Math.cos(a) * 0.3, 0.03, Math.sin(a) * 0.3], [0.065, 0.05, 0.065]); }
     this.crown.visible = this.crowned;
+    if (this.held) rig.add(this.held);
   }
+  /** 블록을 가슴 앞에 든다. null이면 내려놓는다. */
+  hold(mesh) {
+    this.held?.removeFromParent();
+    this.held = mesh;
+    if (mesh) { mesh.position.set(0, 0.62, 0.72); mesh.scale.setScalar(0.52); this.rig.add(mesh); }
+  }
+  play(i) { this.em = { id: EMOTES[i].id, t: 0, time: EMOTES[i].time }; }
   dispose() {
     this.root.traverse((o) => { if (o.isMesh && o.geometry !== sph) o.geometry.dispose(); });
     this.root.clear();
@@ -72,15 +84,27 @@ export class Hero {
     const breathe = Math.sin(t * 2.1) * 0.012 * (1 - run);
     this.rig.scale.set(1 - this.squash * 0.5, 1 + this.squash + breathe, 1 - this.squash * 0.5);
 
+    // 감정 표현: w는 몸짓의 세기, 시작과 끝을 부드럽게
+    const em = this.em;
+    if (em && ((em.t += dt) > em.time || (em.id === 'dance' && moving))) this.em = null;
+    const act = this.em?.id, et = act ? em.t : 0, w = act ? clamp(Math.min(et / 0.15, (em.time - et) / 0.2), 0, 1) * (s.calm ? 0.35 : 1) : 0;
+
     const bob = Math.abs(Math.cos(this.phase)) * 0.085 * amp * ground;
     this.rig.position.y = bob - this.sit * 0.2 - this.swim * 0.08 + Math.sin(t * 2.4) * 0.05 * this.swim;
     this.rig.rotation.z = sw * 0.085 * amp * ground - this.lean;
     this.rig.rotation.x = run * 0.11 * ground + this.push + this.swim * (0.15 + this.gait * 0.35) + this.glide * 0.22;
 
+    this.rig.rotation.y = damp(this.rig.rotation.y, act === 'dance' ? Math.sin(et * 4) * 0.55 * w : 0, 14, dt);
+    if (act === 'dance') { this.rig.position.y += Math.abs(Math.sin(et * 8)) * 0.15 * w; this.rig.rotation.z += Math.sin(et * 4) * 0.13 * w; }
+    if (act === 'laugh') this.rig.position.y += Math.abs(Math.sin(et * 11)) * 0.07 * w;
+    if (act === 'wow' && et < 0.4) this.rig.position.y += Math.sin((et / 0.4) * Math.PI) * 0.4 * (s.calm ? 0.3 : 1);
+
     this.body.rotation.y = sw * 0.12 * amp;
     this.head.rotation.x = -this.rig.rotation.x * 0.7 + this.write * 0.32 + Math.sin(t * 0.9) * 0.02;
     this.head.rotation.y = -sw * 0.05 * amp + this.lean * 0.9 + (moving || s.write ? 0 : Math.sin(t * 0.47) * Math.max(0, Math.sin(t * 0.19)) * 0.5);
-    this.head.rotation.z = this.sit * Math.sin(t * 0.8) * 0.06;
+    this.head.rotation.z = this.sit * Math.sin(t * 0.8) * 0.06 + (act === 'heart' ? Math.sin(et * 5) * 0.16 * w : 0);
+    if (act === 'laugh') this.head.rotation.x -= 0.28 * w;
+    if (act === 'sleepy') this.head.rotation.x += (0.32 + Math.sin(et * 1.7) * 0.08) * w;
 
     this.legs.forEach((l, i) => {
       const k = i ? 1 : -1;
@@ -97,6 +121,14 @@ export class Hero {
       x = x * (1 - this.glide) - 2.95 * this.glide; z = z * (1 - this.glide) + k * -0.38 * this.glide;
       x = x * (1 - this.write) - 1.15 * this.write; z = z * (1 - this.write) - k * 0.42 * this.write;
       if (this.sit > 0.5 && !s.write) { x = -0.5; z = -k * 0.12; }
+      if (this.held && !this.write) { x = -1.25; z = k * 0.12; }
+      if (act === 'wave' && i) { x = -0.3; z = 2.5 + Math.sin(et * 13) * 0.35; }
+      if (act === 'heart') { x = -1.9; z = -k * 0.5; }
+      if (act === 'laugh') { x = -0.7; z = -k * 0.25; }
+      if (act === 'wow') { x = -0.4; z = k * 2.3; }
+      if (act === 'dance') { x = -1.2 + Math.sin(et * 8 + i * Math.PI) * 0.9; z = k * 0.8; }
+      if (act === 'five' && i) { x = -2.7; z = 0.2; }
+      if (act === 'clap' && i) { x = -1.9; z = -0.1; }
       a.rotation.x = damp(a.rotation.x, x, 18, dt);
       a.rotation.z = damp(a.rotation.z, z, 18, dt);
     });
@@ -118,7 +150,7 @@ export class Hero {
 
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.4;
-    const lid = this.blink < 0 ? 0.1 : this.sit > 0.9 && Math.sin(t * 0.35) > 0.2 ? 0.16 : 1;
+    const lid = this.blink < 0 || (act === 'sleepy' && et > 0.4) || (act === 'laugh' && et > 0.2) ? 0.1 : this.sit > 0.9 && Math.sin(t * 0.35) > 0.2 ? 0.16 : 1;
     for (const e of this.eyes) e.scale.y = damp(e.scale.y, lid, 40, dt);
 
     this.book.visible = this.pen.visible = this.write > 0.4;
